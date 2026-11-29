@@ -9,6 +9,7 @@ const NUMBER_SELECTOR = [
   '.kpi-val',
   '.kpi-value',
   '.cms-kpi-value',
+  '.admin-kpi-card__value',
   '.stat-number',
   '[data-count]',
 ].join(', ');
@@ -146,6 +147,14 @@ export function useAnimeEntrance({
           duration,
           delay: stagger(staggerMs, { start: 40 }),
           ease: 'out(3)',
+          // Lepas inline style agar efek hover CSS (mis. kartu KPI terangkat)
+          // tetap bekerja setelah animasi masuk selesai.
+          onComplete: () => {
+            targets.forEach((node) => {
+              node.style.removeProperty('opacity');
+              node.style.removeProperty('transform');
+            });
+          },
         });
       }
 

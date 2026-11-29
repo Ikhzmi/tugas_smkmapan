@@ -299,7 +299,21 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
   const contentRevealRef = useAnimeEntrance({
     deps: [activeTab],
     ready: !contentLoading,
-    selector: ':scope > *',
+    // Animasi per kartu, bukan satu panel besar: hero, KPI, kartu info, dan
+    // tabel masuk berurutan seperti dashboard guru.
+    selector: [
+      '.panel-title-strip',
+      '.siswa-hero-banner',
+      '.admin-kpi-card',
+      '.cms-info-card',
+      '.cms-sub-card',
+      '.cms-table-wrapper',
+      '.apm-toolbar',
+    ].join(', '),
+    maxTargets: 24,
+    duration: 560,
+    staggerMs: 40,
+    distance: 16,
   });
   const [statusNotification, setStatusNotification] = useState('');
 

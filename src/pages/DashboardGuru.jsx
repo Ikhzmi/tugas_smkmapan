@@ -1210,28 +1210,28 @@ export default function DashboardGuru() {
       {/* Sidebar navigation */}
       <div className="siswa-nav-tabs ps-sidebar">
         <button 
-          className={`siswa-tab-btn ${activeTab === 'kelas' ? 'active' : ''}`}
+          type="button" aria-label="Kelas & Jadwal" title="Kelas & Jadwal" className={`siswa-tab-btn ${activeTab === 'kelas' ? 'active' : ''}`}
           onClick={() => setActiveTab('kelas')}
         >
           <Calendar size={17} />
           <span>Kelas &amp; Jadwal</span>
         </button>
         <button 
-          className={`siswa-tab-btn ${activeTab === 'presensi' ? 'active' : ''}`}
+          type="button" aria-label="Presensi" title="Presensi" className={`siswa-tab-btn ${activeTab === 'presensi' ? 'active' : ''}`}
           onClick={() => setActiveTab('presensi')}
         >
           <UserCheck size={17} />
           <span>Presensi</span>
         </button>
         <button 
-          className={`siswa-tab-btn ${activeTab === 'materi' ? 'active' : ''}`}
+          type="button" aria-label="Materi" title="Materi" className={`siswa-tab-btn ${activeTab === 'materi' ? 'active' : ''}`}
           onClick={() => setActiveTab('materi')}
         >
           <BookOpen size={17} />
           <span>Materi</span>
         </button>
         <button 
-          className={`siswa-tab-btn ${activeTab === 'tugas' ? 'active' : ''}`}
+          type="button" aria-label="Tugas & Penilaian" title="Tugas & Penilaian" className={`siswa-tab-btn ${activeTab === 'tugas' ? 'active' : ''}`}
           onClick={() => setActiveTab('tugas')}
         >
           <ClipboardList size={17} />
@@ -1239,7 +1239,7 @@ export default function DashboardGuru() {
         </button>
         {examFeatureOn && (
           <button 
-            className={`siswa-tab-btn ${activeTab === 'ujian' ? 'active' : ''}`}
+            type="button" aria-label="Ujian / CBT" title="Ujian / CBT" className={`siswa-tab-btn ${activeTab === 'ujian' ? 'active' : ''}`}
             onClick={() => setActiveTab('ujian')}
           >
             <Award size={17} />
@@ -1248,7 +1248,7 @@ export default function DashboardGuru() {
         )}
         {examFeatureOn && (
           <button
-            className={`siswa-tab-btn ${activeTab === 'rekap' ? 'active' : ''}`}
+            type="button" aria-label="Rekap Nilai" title="Rekap Nilai" className={`siswa-tab-btn ${activeTab === 'rekap' ? 'active' : ''}`}
             onClick={() => setActiveTab('rekap')}
           >
             <BarChart3 size={17} />

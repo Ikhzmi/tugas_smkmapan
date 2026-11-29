@@ -1329,6 +1329,8 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
                             key={t.key}
                             className={`cms-nav-item ${activeTab === t.key ? 'active' : ''}`}
                             onClick={() => setActiveTab(t.key)}
+                            aria-label={t.label}
+                            title={t.label}
                           >
                             <Icon size={21} />
                             <span>{t.label} {badgeCount !== null ? `(${badgeCount})` : ''}</span>
@@ -2495,7 +2497,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
                                 </button>
                               )}
                               <span className="cms-photo-hint">
-                                JPG/PNG/WEBP, maks. 5 MB. Foto disimpan di folder <code>public/uploads/jurusan</code>.
+                                JPG/PNG/WEBP, maks. 5 MB. Foto diunggah ke penyimpanan media server.
                                 {!editMajors[selectedMajorIndex].photo && ' Saat ini kartu memakai ilustrasi bawaan jurusan.'}
                               </span>
                             </div>
@@ -3344,7 +3346,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
                                     <span>Hapus Foto</span>
                                   </button>
                                 )}
-                                <span className="cms-photo-hint">JPG/PNG/WEBP, maks. 5 MB. Foto disimpan di folder <code>public/uploads/galeri</code>.</span>
+                                <span className="cms-photo-hint">JPG/PNG/WEBP, maks. 5 MB. Foto diunggah ke penyimpanan media server.</span>
                               </div>
                             </div>
                           </div>

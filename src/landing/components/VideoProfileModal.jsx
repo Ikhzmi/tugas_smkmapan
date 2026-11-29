@@ -1,39 +1,25 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
+import { useModalA11y } from '../../hooks/useModalA11y'
 import './VideoProfileModal.css'
 
 export function VideoProfileModal({ open, onClose, src, title = 'Video Profil Sekolah' }) {
   const closeRef = useRef(null)
+  const dialogRef = useRef(null)
 
-  useEffect(() => {
-    if (!open) return undefined
-
-    const previouslyFocused = document.activeElement
-    const onKey = (event) => {
-      if (event.key === 'Escape') onClose()
-    }
-    const previousOverflow = document.body.style.overflow
-
-    document.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    closeRef.current?.focus()
-
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = previousOverflow
-      if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus()
-    }
-  }, [open, onClose])
+  useModalA11y({ open, onClose, dialogRef, initialFocusRef: closeRef })
 
   if (!open) return null
 
   return createPortal(
     <div
       className="video-modal"
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label={title}
+      tabIndex={-1}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}

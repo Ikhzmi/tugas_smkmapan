@@ -805,35 +805,35 @@ export default function DashboardSiswa() {
       {/* Sidebar/bottom-nav ala KerenTal */}
       <div className="siswa-nav-tabs ps-sidebar">
         <button
-          className={`siswa-tab-btn ${activeTab === 'dashboard' ? 'active' : ''}`}
+          type="button" aria-label="Dashboard" title="Dashboard" className={`siswa-tab-btn ${activeTab === 'dashboard' ? 'active' : ''}`}
           onClick={() => { setActiveTab('dashboard'); setSelectedSubject(null); }}
         >
           <LayoutDashboard size={17} />
           <span>Dashboard</span>
         </button>
         <button
-          className={`siswa-tab-btn ${activeTab === 'mapel' ? 'active' : ''}`}
+          type="button" aria-label="Mata Pelajaran" title="Mata Pelajaran" className={`siswa-tab-btn ${activeTab === 'mapel' ? 'active' : ''}`}
           onClick={() => { setActiveTab('mapel'); setSelectedSubject(null); }}
         >
           <BookOpen size={17} />
           <span>Mata Pelajaran</span>
         </button>
         <button
-          className={`siswa-tab-btn ${activeTab === 'jadwal' ? 'active' : ''}`}
+          type="button" aria-label="Jadwal Kelas" title="Jadwal Kelas" className={`siswa-tab-btn ${activeTab === 'jadwal' ? 'active' : ''}`}
           onClick={() => setActiveTab('jadwal')}
         >
           <Calendar size={17} />
           <span>Jadwal Kelas</span>
         </button>
         <button
-          className={`siswa-tab-btn ${activeTab === 'presensi' ? 'active' : ''}`}
+          type="button" aria-label="Presensi" title="Presensi" className={`siswa-tab-btn ${activeTab === 'presensi' ? 'active' : ''}`}
           onClick={() => setActiveTab('presensi')}
         >
           <UserCheck size={17} />
           <span>Presensi</span>
         </button>
         <button
-          className={`siswa-tab-btn ${activeTab === 'tugas' ? 'active' : ''}`}
+          type="button" aria-label="Tugas Saya" title="Tugas Saya" className={`siswa-tab-btn ${activeTab === 'tugas' ? 'active' : ''}`}
           onClick={() => setActiveTab('tugas')}
         >
           <ClipboardList size={17} />
@@ -841,7 +841,7 @@ export default function DashboardSiswa() {
         </button>
         {examFeatureOn && (
           <button
-            className={`siswa-tab-btn ${activeTab === 'ujian' ? 'active' : ''}`}
+            type="button" aria-label="Ujian / CBT" title="Ujian / CBT" className={`siswa-tab-btn ${activeTab === 'ujian' ? 'active' : ''}`}
             onClick={() => setActiveTab('ujian')}
           >
             <Award size={17} />

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { 
   X, 
@@ -13,6 +13,7 @@ import {
   PhoneCall
 } from 'lucide-react';
 import { useContent } from '../context/ContentContext';
+import { useModalA11y } from '../hooks/useModalA11y';
 import './PpdbModal.css';
 
 const MAJOR_ICONS = { Network, Palette, Calculator, Wrench };
@@ -36,6 +37,10 @@ const price = (amount, fallback) => {
 
 export default function PpdbModal({ isOpen, onClose }) {
   const { majors, schoolInfo, sectionCopy } = useContent();
+  const dialogRef = useRef(null);
+  const closeRef = useRef(null);
+
+  useModalA11y({ open: isOpen, onClose, dialogRef, initialFocusRef: closeRef });
 
   if (!isOpen) return null;
 
@@ -68,9 +73,19 @@ export default function PpdbModal({ isOpen, onClose }) {
 
   const modalContent = (
     <div className="modal-overlay ppdb-pra-overlay" onClick={onClose} style={{ zIndex: 99999 }}>
-      <div className="ppdb-pra-modal-dialog" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="ppdb-pra-modal-dialog"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ppdb-modal-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Floating Close Button */}
         <button 
+          ref={closeRef}
+          type="button"
           className="ppdb-pra-close-btn" 
           onClick={onClose} 
           aria-label="Tutup Modal"
@@ -84,7 +99,7 @@ export default function PpdbModal({ isOpen, onClose }) {
             <Sparkles size={14} className="text-orange" />
             <span>{copy.eyebrow}</span>
           </div>
-          <h2 className="ppdb-pra-main-title">
+          <h2 className="ppdb-pra-main-title" id="ppdb-modal-title">
             {copy.titleStart} <span className="title-gradient">{copy.titleAccent}</span> {copy.titleEnd}
           </h2>
           <p className="ppdb-pra-sub-title">

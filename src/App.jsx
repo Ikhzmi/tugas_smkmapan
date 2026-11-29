@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import PpdbModal from './components/PpdbModal';
 import RequireRole from './components/RequireRole';
 import AdminCMSDashboard from './components/AdminCMSDashboard';
+import { useAuth } from './hooks/useAuth';
 import { ContentProvider } from './context/ContentContext';
 import LoginAdmin from './pages/LoginAdmin';
 import LoginPortal from './pages/LoginPortal';
@@ -13,15 +14,22 @@ import AnalyticsTracker from './components/AnalyticsTracker';
 import SessionResume from './components/SessionResume';
 import SplashScreen from './components/SplashScreen';
 import LandingPage from './landing/LandingPage';
+import NotFound from './pages/NotFound';
 import './App.css';
 
 function AdminCmsRoute() {
   const navigate = useNavigate();
+  const { signOut } = useAuth();
 
   return (
     <AdminCMSDashboard
       isOpen
+      isFullPage
       onClose={() => navigate('/admin/dashboard')}
+      onLogout={async () => {
+        await signOut();
+        navigate('/admin/login');
+      }}
     />
   );
 }
@@ -104,7 +112,7 @@ export default function App() {
           }
         />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </ContentProvider>
   );

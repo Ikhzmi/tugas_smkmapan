@@ -49,7 +49,7 @@ export default function AdminAccountManager({ onNotify }) {
     return rows.filter((r) => {
       if (roleFilter && (r.role || '') !== roleFilter) return false;
       if (!q) return true;
-      return [r.email, r.nama, r.role].some((v) => (v || '').toLowerCase().includes(q));
+      return [r.email, r.username, r.nama, r.role].some((v) => (v || '').toLowerCase().includes(q));
     });
   }, [rows, search, roleFilter]);
 
@@ -105,12 +105,12 @@ export default function AdminAccountManager({ onNotify }) {
       setError(err.message);
       return;
     }
-    onNotify?.(`Role ${row.email} diubah menjadi ${role}.`);
+    onNotify?.(`Role ${row.email || row.username || row.nama} diubah menjadi ${role}.`);
     await load();
   };
 
   const handleDelete = async (row) => {
-    if (!window.confirm(`Hapus akun ${row.email} (role: ${row.role})? Data guru/siswa yang tertaut tidak ikut terhapus, hanya tautan akunnya yang dilepas.`)) return;
+    if (!window.confirm(`Hapus akun ${row.email || row.username || row.nama} (role: ${row.role})? Data guru/siswa yang tertaut tidak ikut terhapus, hanya tautan akunnya yang dilepas.`)) return;
     setError('');
     try {
       await apiDelete(`/admin/accounts/${row.user_id}`);
@@ -181,7 +181,7 @@ export default function AdminAccountManager({ onNotify }) {
           <Search size={15} />
           <input
             className="apm-input"
-            placeholder="Cari email / nama / role…"
+            placeholder="Cari email / username / nama / role…"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             aria-label="Cari akun"
@@ -234,7 +234,7 @@ export default function AdminAccountManager({ onNotify }) {
           <thead>
             <tr>
               <th style={{ width: 48, textAlign: 'center' }}>No</th>
-              <th>Email</th>
+              <th>Email / Username</th>
               <th>Nama</th>
               <th>Role</th>
               <th>Login Terakhir</th>
@@ -250,7 +250,7 @@ export default function AdminAccountManager({ onNotify }) {
                   <td style={{ textAlign: 'center', color: 'var(--text-faint)', fontWeight: 700, fontSize: '0.8rem' }}>
                     {(currentPage - 1) * pageSize + idx + 1}
                   </td>
-                  <td><strong>{r.email}</strong></td>
+                  <td><strong>{r.email || r.username || '—'}</strong></td>
                   <td>{r.nama}</td>
                   <td>
                     <select

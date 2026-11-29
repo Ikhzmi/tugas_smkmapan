@@ -99,6 +99,27 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
+  const subjectsForClass = (classId) => (classId
+    ? subjects.filter((s) => (s.classes || []).some((c) => c.id === classId))
+    : []);
+
+  const handleFormAssignClass = (e) => {
+    const classId = e.target.value;
+    setForm((f) => ({
+      ...f,
+      assign_class: classId,
+      assign_subject: subjectsForClass(classId).some((s) => s.id === f.assign_subject)
+        ? f.assign_subject
+        : '',
+    }));
+  };
+
+  const handleAssignClass = (e) => {
+    const classId = e.target.value;
+    setAssignClass(classId);
+    setAssignSubject((prev) => (subjectsForClass(classId).some((s) => s.id === prev) ? prev : ''));
+  };
+
   // Saat bagian akun dibuka di tengah form panjang, dekatkan kolomnya.
   useEffect(() => {
     if (form?.buat_akun) {
@@ -127,6 +148,10 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
     const subjectId = form?.assign_subject;
     if (!classId || !subjectId) {
       setModalError('Pilih kelas dan mata pelajaran terlebih dahulu.');
+      return;
+    }
+    if (!subjectsForClass(classId).some((s) => s.id === subjectId)) {
+      setModalError('Mata pelajaran tersebut tidak terdaftar untuk kelas yang dipilih.');
       return;
     }
     if ((form.assignments || []).some((r) => r.class_id === classId && r.subject_id === subjectId)) {
@@ -360,6 +385,10 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
   const addAssignmentRow = () => {
     if (!assignClass || !assignSubject) {
       setAssignError('Pilih kelas dan mata pelajaran terlebih dahulu.');
+      return;
+    }
+    if (!subjectsForClass(assignClass).some((s) => s.id === assignSubject)) {
+      setAssignError('Mata pelajaran tersebut tidak terdaftar untuk kelas yang dipilih.');
       return;
     }
     if (assignRows.some((r) => r.class_id === assignClass && r.subject_id === assignSubject)) {
@@ -734,7 +763,7 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
                           <select
                             className="apm-input"
                             value={form.assign_class || ''}
-                            onChange={set('assign_class')}
+                            onChange={handleFormAssignClass}
                           >
                             <option value="">— Pilih kelas —</option>
                             {classes.map((c) => <option key={c.id} value={c.id}>{c.nama}</option>)}
@@ -746,10 +775,18 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
                             className="apm-input"
                             value={form.assign_subject || ''}
                             onChange={set('assign_subject')}
+                            disabled={!form.assign_class}
                           >
                             <option value="">— Pilih mapel —</option>
-                            {subjects.map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
+                            {subjectsForClass(form.assign_class).map((s) => (
+                              <option key={s.id} value={s.id}>{s.nama}</option>
+                            ))}
                           </select>
+                          {form.assign_class && subjectsForClass(form.assign_class).length === 0 && (
+                            <span className="apm-hint" style={{ marginTop: 6 }}>
+                              Belum ada mapel untuk kelas ini. Atur di menu Mapel.
+                            </span>
+                          )}
                         </div>
                       </div>
                       <button
@@ -897,17 +934,27 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
                 <div className="apm-form-grid">
                   <div className="apm-field">
                     <label>Kelas</label>
-                    <select className="apm-input" value={assignClass} onChange={(e) => setAssignClass(e.target.value)}>
+                    <select className="apm-input" value={assignClass} onChange={handleAssignClass}>
                       <option value="">— Pilih kelas —</option>
                       {classes.map((c) => <option key={c.id} value={c.id}>{c.nama}</option>)}
                     </select>
                   </div>
                   <div className="apm-field">
                     <label>Mata Pelajaran</label>
-                    <select className="apm-input" value={assignSubject} onChange={(e) => setAssignSubject(e.target.value)}>
+                    <select
+                      className="apm-input"
+                      value={assignSubject}
+                      onChange={(e) => setAssignSubject(e.target.value)}
+                      disabled={!assignClass}
+                    >
                       <option value="">— Pilih mapel —</option>
-                      {subjects.map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
+                      {subjectsForClass(assignClass).map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
                     </select>
+                    {assignClass && subjectsForClass(assignClass).length === 0 && (
+                      <span className="apm-hint" style={{ marginTop: 6 }}>
+                        Belum ada mapel untuk kelas ini. Atur di menu Mapel.
+                      </span>
+                    )}
                   </div>
                 </div>
 

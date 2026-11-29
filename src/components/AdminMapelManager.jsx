@@ -6,13 +6,23 @@ import {
 import { apiListAll, apiPost, apiPatch, apiDelete } from '../lib/api';
 import './AdminPeopleManager.css';
 
-const emptyForm = { mode: 'add', kode: '', nama: '', major_id: '' };
+const ROMAN_TINGKAT = { 10: 'X', 11: 'XI', 12: 'XII' };
 
-// CRUD mata pelajaran (tabel public.subjects). Data ini dipakai dropdown
-// jadwal roster dan muncul di dashboard siswa melalui jadwal kelasnya.
+const emptyForm = { mode: 'add', kode: '', nama: '', major_id: '', class_ids: [] };
+
+const classMeta = (c) => {
+  const major = c.majors?.kode || c.majors?.nama || 'Umum';
+  const tingkat = ROMAN_TINGKAT[c.tingkat] || '-';
+  return `${major} • Kelas ${tingkat}`;
+};
+
+// CRUD mata pelajaran (tabel public.subjects) sekaligus kurikulum per kelas
+// (pivot public.class_subjects). Mapel yang sama bisa dipakai di beberapa
+// kelas, dan kelas X/XI/XII dalam jurusan yang sama boleh berbeda mapel.
 export default function AdminMapelManager({ onNotify }) {
   const [rows, setRows] = useState([]);
   const [majors, setMajors] = useState([]);
+  const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [modalError, setModalError] = useState('');
@@ -23,16 +33,23 @@ export default function AdminMapelManager({ onNotify }) {
   const load = useCallback(async () => {
     setError('');
     try {
-      const [subjects, majorList] = await Promise.all([
+      const [subjects, majorList, classList] = await Promise.all([
         apiListAll('/admin/subjects'),
         apiListAll('/admin/majors'),
+        apiListAll('/admin/classes'),
       ]);
-      setRows(subjects.map((s) => ({ ...s, majors: s.major || null })));
+      setRows(subjects.map((s) => ({
+        ...s,
+        majors: s.major || null,
+        classes: s.classes || [],
+      })));
       setMajors(majorList);
+      setClasses(classList.map((c) => ({ ...c, majors: c.major || null })));
     } catch (err) {
       setError('Gagal memuat data: ' + err.message);
       setRows([]);
       setMajors([]);
+      setClasses([]);
     }
     setLoading(false);
   }, []);
@@ -46,10 +63,46 @@ export default function AdminMapelManager({ onNotify }) {
       (r.nama || '').toLowerCase().includes(term)
       || (r.kode || '').toLowerCase().includes(term)
       || (r.majors?.nama || '').toLowerCase().includes(term)
+      || (r.classes || []).some((c) => (c.nama || '').toLowerCase().includes(term))
     ));
   }, [rows, q]);
 
+  const eligibleClasses = useMemo(() => {
+    const majorId = form?.major_id || '';
+    return classes
+      .filter((c) => !majorId || c.major_id === majorId)
+      .slice()
+      .sort((a, b) => (a.tingkat - b.tingkat) || a.nama.localeCompare(b.nama));
+  }, [classes, form?.major_id]);
+
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  const handleMajorChange = (e) => {
+    const majorId = e.target.value;
+    setForm((f) => ({
+      ...f,
+      major_id: majorId,
+      class_ids: (f.class_ids || []).filter((id) => {
+        const cls = classes.find((c) => c.id === id);
+        return cls && (!majorId || cls.major_id === majorId);
+      }),
+    }));
+  };
+
+  const toggleClass = (id) => {
+    setForm((f) => ({
+      ...f,
+      class_ids: f.class_ids.includes(id)
+        ? f.class_ids.filter((classId) => classId !== id)
+        : [...f.class_ids, id],
+    }));
+  };
+
+  const selectAllClasses = () => {
+    setForm((f) => ({ ...f, class_ids: eligibleClasses.map((c) => c.id) }));
+  };
+
+  const clearClasses = () => setForm((f) => ({ ...f, class_ids: [] }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -59,12 +112,17 @@ export default function AdminMapelManager({ onNotify }) {
       setModalError('Nama mata pelajaran wajib diisi.');
       return;
     }
+    if (classes.length > 0 && form.class_ids.length === 0) {
+      setModalError('Pilih minimal satu kelas yang memakai mata pelajaran ini.');
+      return;
+    }
     setSaving(true);
     setModalError('');
     const payload = {
       nama,
       kode: form.kode.trim() || null,
       major_id: form.major_id || null,
+      class_ids: form.class_ids,
     };
     try {
       if (form.mode === 'edit') {
@@ -84,7 +142,7 @@ export default function AdminMapelManager({ onNotify }) {
   };
 
   const handleDelete = async (row) => {
-    const pesan = `Hapus mata pelajaran "${row.nama}"? Baris jadwal roster yang memakai mapel ini akan kehilangan referensi mapelnya di dashboard siswa & guru.`;
+    const pesan = `Hapus mata pelajaran "${row.nama}"? Pemetaan kelas, jadwal, tugas, dan ujian yang memakai mapel ini akan kehilangan referensinya.`;
     if (!window.confirm(pesan)) return;
     setError('');
     try {
@@ -101,7 +159,7 @@ export default function AdminMapelManager({ onNotify }) {
       <div className="panel-title-strip">
         <div>
           <h3>Mata Pelajaran</h3>
-          <p>Kelola daftar mapel yang bisa dijadwalkan ke kelas lewat Jadwal Roster ({rows.length} mapel).</p>
+          <p>Kelola mapel dan kelas yang memakainya. Mapel yang sama bisa berbeda antar kelas, bahkan dalam jurusan yang sama ({rows.length} mapel).</p>
         </div>
         <div className="apm-toolbar">
           <button className="btn btn-outline" onClick={load} title="Muat ulang data">
@@ -134,7 +192,7 @@ export default function AdminMapelManager({ onNotify }) {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Cari nama mapel, kode, atau jurusan..."
+          placeholder="Cari nama mapel, kode, jurusan, atau kelas..."
         />
       </div>
 
@@ -145,15 +203,16 @@ export default function AdminMapelManager({ onNotify }) {
               <th>Kode</th>
               <th>Nama Mata Pelajaran</th>
               <th>Jurusan</th>
+              <th>Kelas</th>
               <th>Aksi</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan="4" className="apm-loading-row">Memuat mata pelajaran…</td></tr>
+              <tr><td colSpan="5" className="apm-loading-row">Memuat mata pelajaran…</td></tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan="4" className="text-center py-4">
+                <td colSpan="5" className="text-center py-4">
                   {rows.length === 0
                     ? 'Belum ada mata pelajaran. Klik Tambah Mapel untuk menambahkan.'
                     : 'Tidak ada mapel yang cocok dengan pencarian.'}
@@ -170,8 +229,19 @@ export default function AdminMapelManager({ onNotify }) {
                         {r.majors.kode ? `${r.majors.kode} — ${r.majors.nama}` : r.majors.nama}
                       </span>
                     ) : (
-                      <span className="apm-badge apm-badge-none">Umum (semua jurusan)</span>
+                      <span className="apm-badge apm-badge-none">Umum</span>
                     )}
+                  </td>
+                  <td>
+                    <div className="apm-row-actions">
+                      {(r.classes || []).length === 0 ? (
+                        <span className="apm-badge apm-badge-none">Belum dipetakan</span>
+                      ) : (
+                        r.classes.map((c) => (
+                          <span className="apm-badge apm-badge-role-guru" key={c.id}>{c.nama}</span>
+                        ))
+                      )}
+                    </div>
                   </td>
                   <td>
                     <div className="apm-row-actions">
@@ -187,6 +257,7 @@ export default function AdminMapelManager({ onNotify }) {
                             kode: r.kode || '',
                             nama: r.nama || '',
                             major_id: r.major_id || '',
+                            class_ids: (r.classes || []).map((c) => c.id),
                           });
                         }}
                       >
@@ -250,7 +321,7 @@ export default function AdminMapelManager({ onNotify }) {
                   </div>
                   <div className="apm-field">
                     <label>Jurusan</label>
-                    <select className="apm-select" value={form.major_id} onChange={set('major_id')}>
+                    <select className="apm-select" value={form.major_id} onChange={handleMajorChange}>
                       <option value="">— Umum (semua jurusan) —</option>
                       {majors.map((m) => (
                         <option key={m.id} value={m.id}>
@@ -259,7 +330,49 @@ export default function AdminMapelManager({ onNotify }) {
                       ))}
                     </select>
                     <span className="apm-hint" style={{ marginTop: 6 }}>
-                      Pilih jurusan jika mapel ini hanya diajarkan di jurusan tertentu.
+                      Jurusan hanya menyaring pilihan kelas. Penentuan akhir tetap per kelas.
+                    </span>
+                  </div>
+                  <div className="apm-field apm-field-full">
+                    <div className="apm-class-picker-head">
+                      <label>Kelas yang memakai mapel ini *</label>
+                      {eligibleClasses.length > 0 && (
+                        <div className="apm-row-actions">
+                          <button type="button" className="apm-btn-small" onClick={selectAllClasses}>Pilih semua</button>
+                          <button type="button" className="apm-btn-small" onClick={clearClasses}>Kosongkan</button>
+                        </div>
+                      )}
+                    </div>
+                    {classes.length === 0 ? (
+                      <div className="apm-hint">
+                        Belum ada kelas. Tambahkan kelas di menu Data Kelas, lalu petakan mapel ini.
+                      </div>
+                    ) : eligibleClasses.length === 0 ? (
+                      <div className="apm-hint">
+                        Belum ada kelas untuk jurusan ini. Tambahkan kelas terlebih dahulu di menu Data Kelas.
+                      </div>
+                    ) : (
+                      <div className="apm-class-picker">
+                        {eligibleClasses.map((c) => {
+                          const checked = form.class_ids.includes(c.id);
+                          return (
+                            <label className={`apm-class-option ${checked ? 'is-selected' : ''}`} key={c.id}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleClass(c.id)}
+                              />
+                              <span>
+                                <strong>{c.nama}</strong>
+                                <small>{classMeta(c)}</small>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <span className="apm-hint" style={{ marginTop: 6 }}>
+                      Mapel hanya bisa dipilih di Jadwal Roster dan Penugasan Guru untuk kelas yang dicentang.
                     </span>
                   </div>
                 </div>

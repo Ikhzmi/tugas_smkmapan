@@ -411,6 +411,88 @@
   height: 16px;
 }
 
+/* ---------- Pemetaan mapel ke kelas (kurikulum per kelas) ---------- */
+
+.apm-class-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.apm-class-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.apm-class-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.apm-class-option:hover {
+  border-color: #cbd5e1;
+}
+
+.apm-class-option.is-selected {
+  border-color: var(--primary);
+  background: rgba(249, 115, 22, 0.08);
+}
+
+.apm-class-option input {
+  margin-top: 3px;
+  accent-color: var(--primary);
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.apm-class-option strong {
+  display: block;
+  color: #0f172a;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.apm-class-option small {
+  display: block;
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+html.dark .apm-class-option {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html.dark .apm-class-option:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+html.dark .apm-class-option.is-selected {
+  background: rgba(249, 115, 22, 0.16);
+}
+
+html.dark .apm-class-option strong {
+  color: #f1f5f9;
+}
+
+html.dark .apm-class-option small {
+  color: #94a3b8;
+}
+
 .apm-account-box {
   grid-column: 1 / -1;
   display: grid;

@@ -383,7 +383,7 @@ export default function AdminKelasManager({ onNotify }) {
             <label>Informasi kelas</label>
             <div className="apm-hint">
               Tingkat {ROMAN_TINGKAT[c.tingkat] || '-'} • Jurusan {c.majors?.kode || c.majors?.nama || 'Umum'} •
-              {' '}Tahun ajaran {c.tahun_ajaran} • {list.length} siswa
+              {' '}Tahun ajaran {c.tahun_ajaran} • {list.length} siswa • {c.subjects_count ?? 0} mapel
             </div>
           </div>
         </div>
@@ -486,6 +486,7 @@ export default function AdminKelasManager({ onNotify }) {
                     </span>
                     <span className="apm-badge apm-badge-ok">{c.majors?.kode || c.majors?.nama || 'Umum'}</span>
                     <span className="apm-badge">{jumlah} siswa</span>
+                    <span className="apm-badge apm-badge-role-guru">{c.subjects_count ?? 0} mapel</span>
                     {c.teachers ? (
                       <span className="apm-badge apm-badge-ok">
                         <UserCheck size={12} />

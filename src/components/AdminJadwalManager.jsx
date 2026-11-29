@@ -103,6 +103,19 @@ export default function AdminJadwalManager({ onNotify }) {
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
+  const subjectsForClass = (classId) => (classId
+    ? subjects.filter((s) => (s.classes || []).some((c) => c.id === classId))
+    : []);
+
+  const handleFormClassChange = (e) => {
+    const classId = e.target.value;
+    setForm((f) => ({
+      ...f,
+      class_id: classId,
+      subject_id: subjectsForClass(classId).some((s) => s.id === f.subject_id) ? f.subject_id : '',
+    }));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (saving) return;
@@ -112,6 +125,10 @@ export default function AdminJadwalManager({ onNotify }) {
     }
     if (!form.subject_id) {
       setModalError('Mata pelajaran wajib dipilih. Jika daftar kosong, tambahkan lewat panel Mapel.');
+      return;
+    }
+    if (!subjectsForClass(form.class_id).some((s) => s.id === form.subject_id)) {
+      setModalError('Mata pelajaran tersebut tidak terdaftar untuk kelas yang dipilih. Atur pemetaannya di panel Mapel.');
       return;
     }
     if (toMinutes(form.jam_selesai) <= toMinutes(form.jam_mulai)) {
@@ -349,7 +366,7 @@ export default function AdminJadwalManager({ onNotify }) {
                 <div className="apm-form-grid">
                   <div className="apm-field">
                     <label>Kelas *</label>
-                    <select className="apm-select" value={form.class_id} onChange={set('class_id')} required>
+                    <select className="apm-select" value={form.class_id} onChange={handleFormClassChange} required>
                       <option value="">— Pilih kelas —</option>
                       {classGroups.map(([majorLabel, items]) => (
                         <optgroup key={majorLabel} label={majorLabel}>
@@ -362,14 +379,25 @@ export default function AdminJadwalManager({ onNotify }) {
                   </div>
                   <div className="apm-field">
                     <label>Mata pelajaran *</label>
-                    <select className="apm-select" value={form.subject_id} onChange={set('subject_id')} required>
+                    <select
+                      className="apm-select"
+                      value={form.subject_id}
+                      onChange={set('subject_id')}
+                      disabled={!form.class_id}
+                      required
+                    >
                       <option value="">— Pilih mapel —</option>
-                      {subjects.map((s) => (
+                      {subjectsForClass(form.class_id).map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.kode ? `${s.kode} — ${s.nama}` : s.nama}
                         </option>
                       ))}
                     </select>
+                    {form.class_id && subjectsForClass(form.class_id).length === 0 && (
+                      <span className="apm-hint" style={{ marginTop: 6 }}>
+                        Belum ada mapel untuk kelas ini. Atur kurikulumnya di panel Mapel.
+                      </span>
+                    )}
                   </div>
                   <div className="apm-field apm-field-full">
                     <label>Guru pengajar</label>

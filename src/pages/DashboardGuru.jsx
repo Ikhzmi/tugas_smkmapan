@@ -108,6 +108,7 @@ const emptyAssignment = { judul: '', deskripsi: '', subject_id: '', class_id: ''
 const emptyExam = {
   judul: '',
   deskripsi: '',
+  class_id: '',
   subject_id: '',
   durasi_menit: 60,
   is_active: false,
@@ -132,6 +133,7 @@ export default function DashboardGuru() {
 
   const [teacher, setTeacher] = useState(null);
   const [schedules, setSchedules] = useState([]);
+  const [teachingAssignments, setTeachingAssignments] = useState([]);
   const [materials, setMaterials] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [submissions, setSubmissions] = useState([]);
@@ -261,15 +263,23 @@ export default function DashboardGuru() {
     // pada ini, jadi tidak ikut menunggu materi/tugas/ujian beserta pengumpulannya.
     let scheduleRows = [];
     try {
-      const [schRaw, attRaw, site] = await Promise.all([
+      const [schRaw, attRaw, site, teachingRaw] = await Promise.all([
         apiListAll('/guru/schedules'),
         apiListAll('/guru/attendance'),
         apiGet('/public/site', { auth: false }).catch(() => ({})),
+        apiListAll('/guru/teaching-assignments').catch(() => []),
       ]);
 
       scheduleRows = schRaw.map((s) => ({ ...s, classes: s.school_class || null, subjects: s.subject || null }));
+      const teachingRows = teachingRaw.map((a) => ({
+        ...a,
+        classes: a.school_class || null,
+        subjects: a.subject || null,
+      }));
 
-      const classIds = [...new Set(scheduleRows.map((s) => s.class_id).filter(Boolean))];
+      const classIds = [...new Set(
+        [...scheduleRows, ...teachingRows].map((row) => row.class_id).filter(Boolean),
+      )];
       const rosterNested = await Promise.all(
         classIds.map((id) => apiListAll(`/guru/classes/${id}/students`).catch(() => [])),
       );
@@ -283,6 +293,7 @@ export default function DashboardGuru() {
       attRaw.forEach((a) => addStudent(a.student));
 
       setSchedules(scheduleRows);
+      setTeachingAssignments(teachingRows);
       setAttendance(attRaw.map((a) => ({ ...a, students: a.student || null })));
       setStudents(sortByName(Array.from(roster.values())));
       setExamFeatureOn(site?.ujian?.fitur_aktif !== false);
@@ -431,18 +442,26 @@ export default function DashboardGuru() {
   };
 
   
+  // Kelas & mapel untuk form materi/tugas/ujian hanya berasal dari penugasan
+  // mengajar yang ditetapkan admin, bukan dari seluruh daftar kelas/mapel.
   const { taughtClasses, taughtSubjects, classGroups } = useMemo(() => {
     const classes = [];
     const subjects = [];
     const groups = [];
 
+    teachingAssignments.forEach((a) => {
+      if (a.class_id && a.classes && !classes.some((c) => c.id === a.class_id)) {
+        classes.push({ id: a.class_id, nama: a.classes.nama, tingkat: a.classes.tingkat || null });
+      }
+      if (a.subject_id && a.subjects && !subjects.some((m) => m.id === a.subject_id)) {
+        subjects.push({ id: a.subject_id, nama: a.subjects.nama });
+      }
+    });
+
+    classes.sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || '')));
+    subjects.sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || '')));
+
     schedules.forEach((s) => {
-      if (s.class_id && s.classes && !classes.some((c) => c.id === s.class_id)) {
-        classes.push({ id: s.class_id, nama: s.classes.nama, tingkat: s.classes.tingkat || null });
-      }
-      if (s.subject_id && s.subjects && !subjects.some((m) => m.id === s.subject_id)) {
-        subjects.push({ id: s.subject_id, nama: s.subjects.nama });
-      }
       if (s.class_id) {
         let g = groups.find((c) => c.class_id === s.class_id);
         if (!g) {
@@ -456,8 +475,29 @@ export default function DashboardGuru() {
       g.items.sort((a, b) => HARI_ORDER.indexOf(a.hari) - HARI_ORDER.indexOf(b.hari) || String(a.jam_mulai).localeCompare(String(b.jam_mulai)))
     );
 
+    // Kelas yang ditugaskan admin tetap tampil walau belum punya jadwal.
+    teachingAssignments.forEach((a) => {
+      if (a.class_id && !groups.some((g) => g.class_id === a.class_id)) {
+        groups.push({ class_id: a.class_id, nama: a.classes?.nama || 'Kelas', items: [] });
+      }
+    });
+    groups.sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || '')));
+
     return { taughtClasses: classes, taughtSubjects: subjects, classGroups: groups };
-  }, [schedules]);
+  }, [schedules, teachingAssignments]);
+
+  const subjectsForClass = useCallback((classId) => {
+    if (!classId) return [];
+    const subjectIds = new Set(
+      teachingAssignments.filter((a) => a.class_id === classId).map((a) => a.subject_id),
+    );
+    return taughtSubjects.filter((s) => subjectIds.has(s.id));
+  }, [teachingAssignments, taughtSubjects]);
+
+  const subjectForClass = (classId, current) => {
+    const options = subjectsForClass(classId);
+    return options.some((s) => s.id === current) ? current : (options[0]?.id || '');
+  };
 
   const submissionsFor = (assignmentId) => submissions.filter((s) => s.assignment_id === assignmentId);
   const attemptsFor = (examId) => attempts.filter((a) => a.exam_id === examId);
@@ -596,8 +636,8 @@ export default function DashboardGuru() {
     setFormError('');
     if (!teacher) return setFormError('Akun ini belum terhubung ke data guru.');
     if (!materialForm.judul.trim()) return setFormError('Judul materi wajib diisi.');
-    if (materialForm.is_published && (!materialForm.subject_id || !materialForm.class_id)) {
-      return setFormError('Lengkapi Mata Pelajaran dan Kelas sebelum mempublikasikan materi ke siswa.');
+    if (!materialForm.class_id || !materialForm.subject_id) {
+      return setFormError('Pilih kelas dan mata pelajaran yang Anda ampu. Hubungi admin bila penugasan mengajar belum diatur.');
     }
     if (materialForm.tipe === 'file' && !pdfFile && !editingMaterial) {
       return setFormError('Pilih berkas PDF terlebih dahulu.');
@@ -731,8 +771,8 @@ export default function DashboardGuru() {
     setFormError('');
     if (!teacher) return setFormError('Akun ini belum terhubung ke data guru.');
     if (!assignmentForm.judul.trim()) return setFormError('Judul tugas wajib diisi.');
-    if (assignmentForm.is_published && (!assignmentForm.subject_id || !assignmentForm.class_id)) {
-      return setFormError('Lengkapi Mata Pelajaran dan Kelas sebelum mempublikasikan tugas ke siswa.');
+    if (!assignmentForm.class_id || !assignmentForm.subject_id) {
+      return setFormError('Pilih kelas dan mata pelajaran yang Anda ampu. Hubungi admin bila penugasan mengajar belum diatur.');
     }
 
     setSaving('tugas');
@@ -792,6 +832,7 @@ export default function DashboardGuru() {
       setEditingExam(x);
       setExamForm({
         judul: x.judul || '',
+        class_id: x.class_id || '',
         subject_id: x.subject_id || '',
         durasi_menit: x.durasi_menit ?? 60,
         deskripsi: x.deskripsi || '',
@@ -888,6 +929,9 @@ export default function DashboardGuru() {
     setFormError('');
     if (!teacher) return setFormError('Akun ini belum terhubung ke data guru.');
     if (!examForm.judul.trim()) return setFormError('Judul ujian wajib diisi.');
+    if (!examForm.class_id || !examForm.subject_id) {
+      return setFormError('Pilih kelas dan mata pelajaran yang Anda ampu. Hubungi admin bila penugasan mengajar belum diatur.');
+    }
 
     if (!examForm.tanggal_mulai || !examForm.jam_mulai) {
       return setFormError('Tanggal dan jam mulai sesi ujian wajib diisi.');
@@ -908,6 +952,7 @@ export default function DashboardGuru() {
     setSaving('ujian');
     try {
       const payload = {
+        class_id: examForm.class_id || null,
         subject_id: examForm.subject_id || null,
         judul: examForm.judul.trim(),
         deskripsi: examForm.deskripsi.trim() || null,
@@ -1669,7 +1714,9 @@ export default function DashboardGuru() {
                           <span className="guru-item-icon"><Award size={17} /></span>
                           <div className="guru-item-heading">
                             <strong>{x.judul}</strong>
-                            <span className="guru-item-sub">{x.subjects?.nama || 'Tanpa mapel'}</span>
+                            <span className="guru-item-sub">
+                              {x.school_class?.nama || 'Kelas belum diatur'} · {x.subjects?.nama || 'Tanpa mapel'}
+                            </span>
                           </div>
                           <span className={`guru-status ${statusTone}`}>{statusLabel}</span>
                         </header>
@@ -1775,6 +1822,7 @@ export default function DashboardGuru() {
                 attempts={attempts}
                 exams={exams}
                 schedules={schedules}
+                teachingAssignments={teachingAssignments}
                 taughtClasses={taughtClasses}
                 loading={contentLoading}
               />
@@ -1822,28 +1870,41 @@ export default function DashboardGuru() {
 
           <div className="guru-field-row">
             <div className="guru-field">
-              <label>Mata Pelajaran</label>
-              <select
-                className="guru-input"
-                value={materialForm.subject_id}
-                onChange={(e) => setMaterialForm({ ...materialForm, subject_id: e.target.value })}
-              >
-                <option value="">— Pilih mapel —</option>
-                {taughtSubjects.map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
-              </select>
-            </div>
-            <div className="guru-field">
-              <label>Kelas</label>
+              <label>Kelas *</label>
               <select
                 className="guru-input"
                 value={materialForm.class_id}
-                onChange={(e) => setMaterialForm({ ...materialForm, class_id: e.target.value })}
+                onChange={(e) => {
+                  const classId = e.target.value;
+                  setMaterialForm((f) => ({
+                    ...f,
+                    class_id: classId,
+                    subject_id: subjectForClass(classId, f.subject_id),
+                  }));
+                }}
               >
                 <option value="">— Pilih kelas —</option>
                 {taughtClasses.map((c) => <option key={c.id} value={c.id}>{c.nama}</option>)}
               </select>
             </div>
+            <div className="guru-field">
+              <label>Mata Pelajaran *</label>
+              <select
+                className="guru-input"
+                value={materialForm.subject_id}
+                onChange={(e) => setMaterialForm({ ...materialForm, subject_id: e.target.value })}
+                disabled={!materialForm.class_id}
+              >
+                <option value="">— Pilih mapel —</option>
+                {subjectsForClass(materialForm.class_id).map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
+              </select>
+            </div>
           </div>
+          {!taughtClasses.length && (
+            <p className="guru-hint">
+              Belum ada penugasan mengajar. Admin harus menetapkan kelas dan mata pelajaran Anda terlebih dahulu.
+            </p>
+          )}
 
           <div className="guru-field">
             <label>Tipe Materi</label>
@@ -1970,28 +2031,41 @@ export default function DashboardGuru() {
 
           <div className="guru-field-row">
             <div className="guru-field">
-              <label>Mata Pelajaran</label>
-              <select
-                className="guru-input"
-                value={assignmentForm.subject_id}
-                onChange={(e) => setAssignmentForm({ ...assignmentForm, subject_id: e.target.value })}
-              >
-                <option value="">— Pilih mapel —</option>
-                {taughtSubjects.map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
-              </select>
-            </div>
-            <div className="guru-field">
-              <label>Kelas</label>
+              <label>Kelas *</label>
               <select
                 className="guru-input"
                 value={assignmentForm.class_id}
-                onChange={(e) => setAssignmentForm({ ...assignmentForm, class_id: e.target.value })}
+                onChange={(e) => {
+                  const classId = e.target.value;
+                  setAssignmentForm((f) => ({
+                    ...f,
+                    class_id: classId,
+                    subject_id: subjectForClass(classId, f.subject_id),
+                  }));
+                }}
               >
                 <option value="">— Pilih kelas —</option>
                 {taughtClasses.map((c) => <option key={c.id} value={c.id}>{c.nama}</option>)}
               </select>
             </div>
+            <div className="guru-field">
+              <label>Mata Pelajaran *</label>
+              <select
+                className="guru-input"
+                value={assignmentForm.subject_id}
+                onChange={(e) => setAssignmentForm({ ...assignmentForm, subject_id: e.target.value })}
+                disabled={!assignmentForm.class_id}
+              >
+                <option value="">— Pilih mapel —</option>
+                {subjectsForClass(assignmentForm.class_id).map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
+              </select>
+            </div>
           </div>
+          {!taughtClasses.length && (
+            <p className="guru-hint">
+              Belum ada penugasan mengajar. Admin harus menetapkan kelas dan mata pelajaran Anda terlebih dahulu.
+            </p>
+          )}
 
           <div className="guru-field">
             <label>Deadline</label>
@@ -2064,26 +2138,52 @@ export default function DashboardGuru() {
 
           <div className="guru-field-row">
             <div className="guru-field">
-              <label>Mata Pelajaran</label>
+              <label>Kelas *</label>
+              <select
+                className="guru-input"
+                value={examForm.class_id}
+                onChange={(e) => {
+                  const classId = e.target.value;
+                  setExamForm({
+                    ...examForm,
+                    class_id: classId,
+                    subject_id: subjectForClass(classId, examForm.subject_id),
+                  });
+                }}
+              >
+                <option value="">— Pilih kelas —</option>
+                {taughtClasses.map((c) => <option key={c.id} value={c.id}>{c.nama}</option>)}
+              </select>
+              {!taughtClasses.length && (
+                <small className="guru-field-hint">Belum ada penugasan kelas dari admin.</small>
+              )}
+            </div>
+            <div className="guru-field">
+              <label>Mata Pelajaran *</label>
               <select
                 className="guru-input"
                 value={examForm.subject_id}
+                disabled={!examForm.class_id}
                 onChange={(e) => setExamForm({ ...examForm, subject_id: e.target.value })}
               >
                 <option value="">— Pilih mapel —</option>
-                {taughtSubjects.map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
+                {subjectsForClass(examForm.class_id).map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
               </select>
+              {examForm.class_id && !subjectsForClass(examForm.class_id).length && (
+                <small className="guru-field-hint">Belum ada penugasan mapel untuk kelas ini.</small>
+              )}
             </div>
-            <div className="guru-field">
-              <label>Durasi (menit)</label>
-              <input
-                type="number"
-                min="5"
-                className="guru-input"
-                value={examForm.durasi_menit}
-                onChange={(e) => setExamForm({ ...examForm, durasi_menit: e.target.value })}
-              />
-            </div>
+          </div>
+
+          <div className="guru-field">
+            <label>Durasi (menit)</label>
+            <input
+              type="number"
+              min="5"
+              className="guru-input"
+              value={examForm.durasi_menit}
+              onChange={(e) => setExamForm({ ...examForm, durasi_menit: e.target.value })}
+            />
           </div>
 
           <div className="guru-field-row">

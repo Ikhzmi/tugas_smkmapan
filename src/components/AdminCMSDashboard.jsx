@@ -555,42 +555,64 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
   };
 
   
-  const handleSaveSchoolInfo = async () => {
-    try {
+  const confirmSave = ({ title, message, confirmText = 'Simpan Perubahan', successMessage, errorPrefix = 'Gagal menyimpan', action }) => {
+    setConfirmState({
+      open: true,
+      tone: 'primary',
+      title,
+      message,
+      confirmText,
+      cancelText: 'Batal',
+      loading: false,
+      extraDetails: null,
+      onConfirm: async () => {
+        setConfirmState((prev) => ({ ...prev, loading: true }));
+        try {
+          await action();
+          setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
+          showNotification(successMessage);
+        } catch (err) {
+          setConfirmState((prev) => ({ ...prev, loading: false }));
+          showNotification(`${errorPrefix}: ${err.message}`);
+        }
+      },
+    });
+  };
+
+  const handleSaveSchoolInfo = () => confirmSave({
+    title: 'Simpan Identitas & Profil Sekolah?',
+    message: 'Perubahan identitas dan profil sekolah akan langsung diterapkan ke halaman publik.',
+    successMessage: 'Identitas & Profil Sekolah berhasil disimpan!',
+    errorPrefix: 'Gagal menyimpan identitas sekolah',
+    action: async () => {
       await updateSchoolInfo(editSchool);
       await updateProfileExtras(parseProfileTexts(editProfile));
-      showNotification('Identitas & Profil Sekolah berhasil disimpan!');
-    } catch (err) {
-      showNotification('Gagal menyimpan identitas sekolah: ' + err.message);
-    }
-  };
+    },
+  });
 
-  const handleSaveHero = async () => {
-    try {
-      await updateHero(editHero);
-      showNotification('Hero beranda berhasil disimpan!');
-    } catch (err) {
-      showNotification('Gagal menyimpan hero: ' + err.message);
-    }
-  };
+  const handleSaveHero = () => confirmSave({
+    title: 'Simpan Perubahan Hero?',
+    message: 'Perubahan teks, gambar, dan tombol pada bagian Hero akan langsung tampil di beranda.',
+    successMessage: 'Hero beranda berhasil disimpan!',
+    errorPrefix: 'Gagal menyimpan hero',
+    action: () => updateHero(editHero),
+  });
 
-  const handleSaveAppearance = async () => {
-    try {
-      await updateAppearance(editAppearance);
-      showNotification('Tampilan Navbar & Footer berhasil disimpan!');
-    } catch (err) {
-      showNotification('Gagal menyimpan tampilan: ' + err.message);
-    }
-  };
+  const handleSaveAppearance = () => confirmSave({
+    title: 'Simpan Tampilan Navbar & Footer?',
+    message: 'Perubahan logo, warna, dan navigasi akan langsung diterapkan ke seluruh halaman publik.',
+    successMessage: 'Tampilan Navbar & Footer berhasil disimpan!',
+    errorPrefix: 'Gagal menyimpan tampilan',
+    action: () => updateAppearance(editAppearance),
+  });
 
-  const handleSaveCopy = async () => {
-    try {
-      await updateSectionCopy(editCopy);
-      showNotification('Teks section beranda berhasil disimpan!');
-    } catch (err) {
-      showNotification('Gagal menyimpan teks section: ' + err.message);
-    }
-  };
+  const handleSaveCopy = () => confirmSave({
+    title: 'Simpan Teks Section?',
+    message: 'Perubahan judul dan deskripsi section akan langsung tampil di halaman beranda.',
+    successMessage: 'Teks section beranda berhasil disimpan!',
+    errorPrefix: 'Gagal menyimpan teks section',
+    action: () => updateSectionCopy(editCopy),
+  });
 
   const updateCopyField = (section, field, value) => {
     setEditCopy((current) => ({
@@ -670,28 +692,41 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
     }));
   };
 
-  const handleSaveGaleri = async () => {
-    try {
-      await updateGallery(editGaleri);
-      showNotification('Galeri kegiatan berhasil disimpan!');
-    } catch (err) {
-      alert('Gagal menyimpan galeri: ' + err.message);
-    }
-  };
+  const handleSaveGaleri = () => confirmSave({
+    title: 'Simpan Perubahan Galeri?',
+    message: 'Perubahan judul, kategori, dan foto galeri akan langsung tampil di halaman publik.',
+    successMessage: 'Galeri kegiatan berhasil disimpan!',
+    errorPrefix: 'Gagal menyimpan galeri',
+    action: () => updateGallery(editGaleri),
+  });
 
   const handleAddGaleri = () => openCreate('galeri');
 
-  const handleDeleteGaleri = async (idx) => {
+  const handleDeleteGaleri = (idx) => {
     const target = editGaleri[idx];
     if (!target) return;
-    if (!confirm(`Hapus "${target.title}" dari galeri? Barisnya dihapus permanen dari database.`)) return;
-    try {
-      await deleteGalleryItem(target.id);
-      setEditGaleri((prev) => prev.filter((_, i) => i !== idx));
-      showNotification('Foto galeri berhasil dihapus.');
-    } catch (err) {
-      alert('Gagal menghapus foto: ' + err.message);
-    }
+    setConfirmState({
+      open: true,
+      tone: 'danger',
+      title: 'Hapus Foto Galeri?',
+      message: `Hapus "${target.title || 'foto ini'}" dari galeri? Barisnya dihapus permanen dari database.`,
+      confirmText: 'Hapus Foto',
+      cancelText: 'Batal',
+      loading: false,
+      extraDetails: null,
+      onConfirm: async () => {
+        setConfirmState((prev) => ({ ...prev, loading: true }));
+        try {
+          await deleteGalleryItem(target.id);
+          setEditGaleri((prev) => prev.filter((_, i) => i !== idx));
+          setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
+          showNotification('Foto galeri berhasil dihapus.');
+        } catch (err) {
+          setConfirmState((prev) => ({ ...prev, loading: false }));
+          showNotification('Gagal menghapus foto: ' + err.message);
+        }
+      },
+    });
   };
 
   const handleGalleryPhoto = async (id, e) => {
@@ -714,14 +749,13 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
     setEditMajors((prev) => prev.map((m, i) => (i === selectedMajorIndex ? { ...m, [field]: value } : m)));
   };
 
-  const handleSaveMajors = async () => {
-    try {
-      await updateMajors(editMajors);
-      showNotification('Data Program Keahlian & Biaya SPP berhasil disimpan!');
-    } catch (err) {
-      alert('Gagal menyimpan jurusan: ' + err.message);
-    }
-  };
+  const handleSaveMajors = () => confirmSave({
+    title: 'Simpan Data Program Keahlian?',
+    message: 'Perubahan nama, deskripsi, foto, dan biaya SPP jurusan akan langsung tampil di halaman publik.',
+    successMessage: 'Data Program Keahlian & Biaya SPP berhasil disimpan!',
+    errorPrefix: 'Gagal menyimpan jurusan',
+    action: () => updateMajors(editMajors),
+  });
 
   const handleAddMajor = () => openCreate('major');
 
@@ -756,23 +790,21 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
     });
   };
 
-  const handleSaveEskul = async () => {
-    try {
-      await updateEskul(editEskul);
-      showNotification('Data Ekstrakurikuler berhasil disimpan!');
-    } catch (err) {
-      alert('Gagal menyimpan eskul: ' + err.message);
-    }
-  };
+  const handleSaveEskul = () => confirmSave({
+    title: 'Simpan Data Ekstrakurikuler?',
+    message: 'Perubahan daftar dan detail ekstrakurikuler akan langsung tampil di halaman publik.',
+    successMessage: 'Data Ekstrakurikuler berhasil disimpan!',
+    errorPrefix: 'Gagal menyimpan eskul',
+    action: () => updateEskul(editEskul),
+  });
 
-  const handleSaveFacilities = async () => {
-    try {
-      await updateFacilities(editFacilities);
-      showNotification('Data Fasilitas Sekolah berhasil disimpan!');
-    } catch (err) {
-      alert('Gagal menyimpan fasilitas: ' + err.message);
-    }
-  };
+  const handleSaveFacilities = () => confirmSave({
+    title: 'Simpan Data Fasilitas Sekolah?',
+    message: 'Perubahan daftar dan detail fasilitas akan langsung tampil di halaman publik.',
+    successMessage: 'Data Fasilitas Sekolah berhasil disimpan!',
+    errorPrefix: 'Gagal menyimpan fasilitas',
+    action: () => updateFacilities(editFacilities),
+  });
 
   const handleCreatePhoto = async (e) => {
     const file = e.target.files?.[0];
@@ -988,33 +1020,77 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
   };
 
   
-  const handlePpdbStatus = async (id, status) => {
-    try {
-      await updatePpdbStatus(id, status);
-      showNotification('Status pendaftar PPDB diperbarui.');
-    } catch (err) {
-      alert('Gagal mengubah status: ' + err.message);
-    }
+  const handlePpdbStatus = (id, status, nama) => {
+    const diterima = status === 'diterima';
+    setConfirmState({
+      open: true,
+      tone: diterima ? 'primary' : 'warning',
+      title: diterima ? 'Terima Pendaftar PPDB?' : 'Tolak Pendaftar PPDB?',
+      message: `Tandai pendaftaran atas nama ${nama || 'pendaftar ini'} sebagai ${diterima ? 'DITERIMA' : 'DITOLAK'}?`,
+      confirmText: diterima ? 'Terima Pendaftar' : 'Tolak Pendaftar',
+      cancelText: 'Batal',
+      loading: false,
+      extraDetails: 'Status pendaftar langsung diperbarui dan terlihat oleh calon siswa.',
+      onConfirm: async () => {
+        setConfirmState((prev) => ({ ...prev, loading: true }));
+        try {
+          await updatePpdbStatus(id, status);
+          setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
+          showNotification('Status pendaftar PPDB diperbarui.');
+        } catch (err) {
+          setConfirmState((prev) => ({ ...prev, loading: false }));
+          showNotification('Gagal mengubah status: ' + err.message);
+        }
+      },
+    });
   };
 
-  const handleDeletePpdb = async (id, nama) => {
-    if (!confirm(`Hapus pendaftaran PPDB atas nama ${nama}? Tindakan ini permanen.`)) return;
-    try {
-      await deletePpdbSubmission(id);
-      showNotification('Pendaftar PPDB berhasil dihapus.');
-    } catch (err) {
-      alert('Gagal menghapus pendaftar: ' + err.message);
-    }
+  const handleDeletePpdb = (id, nama) => {
+    setConfirmState({
+      open: true,
+      tone: 'danger',
+      title: 'Hapus Pendaftaran PPDB?',
+      message: `Hapus pendaftaran atas nama ${nama || 'pendaftar ini'}? Tindakan ini permanen.`,
+      confirmText: 'Hapus Pendaftar',
+      cancelText: 'Batal',
+      loading: false,
+      extraDetails: null,
+      onConfirm: async () => {
+        setConfirmState((prev) => ({ ...prev, loading: true }));
+        try {
+          await deletePpdbSubmission(id);
+          setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
+          showNotification('Pendaftar PPDB berhasil dihapus.');
+        } catch (err) {
+          setConfirmState((prev) => ({ ...prev, loading: false }));
+          showNotification('Gagal menghapus pendaftar: ' + err.message);
+        }
+      },
+    });
   };
 
-  const handleDeleteMessage = async (id, nama) => {
-    if (!confirm(`Hapus pesan masuk dari ${nama}?`)) return;
-    try {
-      await deleteContactMessage(id);
-      showNotification('Pesan masuk berhasil dihapus.');
-    } catch (err) {
-      alert('Gagal menghapus pesan: ' + err.message);
-    }
+  const handleDeleteMessage = (id, nama) => {
+    setConfirmState({
+      open: true,
+      tone: 'danger',
+      title: 'Hapus Pesan Masuk?',
+      message: `Hapus pesan masuk dari ${nama || 'pengirim ini'}? Tindakan ini permanen.`,
+      confirmText: 'Hapus Pesan',
+      cancelText: 'Batal',
+      loading: false,
+      extraDetails: null,
+      onConfirm: async () => {
+        setConfirmState((prev) => ({ ...prev, loading: true }));
+        try {
+          await deleteContactMessage(id);
+          setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
+          showNotification('Pesan masuk berhasil dihapus.');
+        } catch (err) {
+          setConfirmState((prev) => ({ ...prev, loading: false }));
+          showNotification('Gagal menghapus pesan: ' + err.message);
+        }
+      },
+    });
   };
 
   
@@ -3373,7 +3449,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
                                 <div className="apm-row-actions">
                                   {sub._rawStatus !== 'diterima' && (
                                     <button
-                                      onClick={() => handlePpdbStatus(sub.id, 'diterima')}
+                                      onClick={() => handlePpdbStatus(sub.id, 'diterima', sub.fullName)}
                                       className="apm-btn-small apm-btn-accept"
                                       title="Tandai diterima"
                                     >
@@ -3382,7 +3458,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
                                   )}
                                   {sub._rawStatus !== 'ditolak' && (
                                     <button
-                                      onClick={() => handlePpdbStatus(sub.id, 'ditolak')}
+                                      onClick={() => handlePpdbStatus(sub.id, 'ditolak', sub.fullName)}
                                       className="apm-btn-small apm-btn-reject"
                                       title="Tandai ditolak"
                                     >

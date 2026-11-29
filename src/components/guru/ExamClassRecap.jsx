@@ -11,8 +11,8 @@ import './ExamClassRecap.css';
  *
  * Sudut pandang guru: pilih kelas yang diampu, lalu lihat matriks
  * siswa (baris) x ujian (kolom) khusus mapel yang diajarkan di kelas itu.
- * Ujian diambil dari exams milik guru (teacher_id) yang subject_id-nya
- * ada di jadwal mengajar kelas tersebut.
+ * Ujian diambil dari exams milik guru yang class_id-nya sama dengan kelas
+ * tersebut; ujian lama tanpa kelas dicocokkan lewat mapel penugasan.
  */
 
 const KKM_DEFAULT = 75;
@@ -64,6 +64,7 @@ export default function ExamClassRecap({
   attempts = [],
   exams = [],
   schedules = [],
+  teachingAssignments = [],
   taughtClasses = [],
   loading = false,
 }) {
@@ -86,13 +87,18 @@ export default function ExamClassRecap({
   /* ---------- mapel yang diajarkan per kelas ---------- */
   const mapelPerKelas = useMemo(() => {
     const map = new Map();
+    const add = (classId, subjectId, nama) => {
+      if (!classId || !subjectId) return;
+      if (!map.has(classId)) map.set(classId, new Map());
+      map.get(classId).set(subjectId, nama || 'Mapel');
+    };
+    teachingAssignments.forEach((a) => add(a.class_id, a.subject_id, a.subjects?.nama));
+    // Jadwal hanya menjadi cadangan untuk data lama yang belum punya penugasan.
     schedules.forEach((s) => {
-      if (!s.class_id || !s.subject_id) return;
-      if (!map.has(s.class_id)) map.set(s.class_id, new Map());
-      map.get(s.class_id).set(s.subject_id, s.subjects?.nama || 'Mapel');
+      if (!map.get(s.class_id)?.has(s.subject_id)) add(s.class_id, s.subject_id, s.subjects?.nama);
     });
     return map;
-  }, [schedules]);
+  }, [teachingAssignments, schedules]);
 
   const siswaPerKelas = useMemo(() => {
     const map = new Map();
@@ -127,8 +133,9 @@ export default function ExamClassRecap({
       const siswaIds = new Set(siswa.map((s) => s.id));
       const cols = exams
         .filter((x) => {
+          if (x.class_id) return x.class_id === c.id;
+          // ujian lama tanpa kelas: cocokkan mapel, atau attempt siswa kelas ini
           if (x.subject_id) return mapelIds.has(x.subject_id);
-          // ujian tanpa mapel: ikut tampil hanya bila ada siswanya yang mengerjakan
           return attempts.some((a) => a.exam_id === x.id && siswaIds.has(a.student_id));
         })
         .sort((a, b) => waktuOf(a) - waktuOf(b));

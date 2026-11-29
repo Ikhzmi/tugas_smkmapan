@@ -1081,3 +1081,42 @@ html.dark .apm-acc-body {
   background: rgba(255, 255, 255, 0.03);
   border-top-color: rgba(255, 255, 255, 0.12);
 }
+
+/* Penugasan mengajar di form tambah guru. */
+.apm-form-assign {
+  border-top: 1px dashed #cbd5e1;
+  padding-top: 14px;
+}
+
+.apm-form-assign > .apm-form-grid {
+  width: 100%;
+}
+
+.apm-form-assign .apm-assign-list {
+  margin-top: 10px;
+}
+
+html.dark .apm-form-assign {
+  border-top-color: rgba(255, 255, 255, 0.14);
+}
+
+/* Daftar penugasan mengajar per guru (modal Data Guru). */
+.apm-assign-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.apm-assign-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  font-size: 13px;
+  color: #0f172a;
+}

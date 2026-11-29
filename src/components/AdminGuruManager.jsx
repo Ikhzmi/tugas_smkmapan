@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import {
   Users, UserPlus, Edit3, Trash2, KeyRound, RefreshCw, AlertCircle, X, UserCheck, Camera, Loader2, Search,
+  BookOpen, Plus,
 } from 'lucide-react';
-import { apiListAll, apiPost, apiPatch, apiDelete } from '../lib/api';
+import { apiListAll, apiPost, apiPatch, apiPut, apiDelete } from '../lib/api';
 
 import { uploadImage } from '../lib/uploadImage';
 import Pagination from './ui/Pagination';
@@ -30,6 +31,9 @@ const emptyForm = {
   buat_akun: true,
   username: '',
   password: '',
+  assignments: [],
+  assign_class: '',
+  assign_subject: '',
 };
 
 export default function AdminGuruManager({ onNotify, onDataChange }) {
@@ -40,6 +44,15 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
   const [modalError, setModalError] = useState('');
   const [saving, setSaving] = useState(false);
   const [photoUploading, setPhotoUploading] = useState(false);
+  const [classes, setClasses] = useState([]);
+  const [subjects, setSubjects] = useState([]);
+  const [assignTarget, setAssignTarget] = useState(null);
+  const [assignRows, setAssignRows] = useState([]);
+  const [assignClass, setAssignClass] = useState('');
+  const [assignSubject, setAssignSubject] = useState('');
+  const [assignLoading, setAssignLoading] = useState(false);
+  const [assignSaving, setAssignSaving] = useState(false);
+  const [assignError, setAssignError] = useState('');
   const [form, setForm] = useState(null); // null | { mode:'add' } | { mode:'edit', id, ... }
   const [resetTarget, setResetTarget] = useState(null); // { user_id, email, nama }
   const [resetPw, setResetPw] = useState('');
@@ -51,12 +64,16 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
   const load = useCallback(async () => {
     setError('');
     try {
-      const [teachers, accs] = await Promise.all([
+      const [teachers, accs, classRows, subjectRows] = await Promise.all([
         apiListAll('/admin/teachers'),
         apiListAll('/admin/accounts').catch(() => []),
+        apiListAll('/admin/classes').catch(() => []),
+        apiListAll('/admin/subjects').catch(() => []),
       ]);
       setRows(teachers.map((t) => ({ ...t, profile_id: t.user_id })));
       setAccounts(accs);
+      setClasses(classRows);
+      setSubjects(subjectRows);
     } catch (err) {
       setError('Gagal memuat data guru: ' + err.message);
       setRows([]);
@@ -105,9 +122,47 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
     }
   };
 
+  const addFormAssignment = () => {
+    const classId = form?.assign_class;
+    const subjectId = form?.assign_subject;
+    if (!classId || !subjectId) {
+      setModalError('Pilih kelas dan mata pelajaran terlebih dahulu.');
+      return;
+    }
+    if ((form.assignments || []).some((r) => r.class_id === classId && r.subject_id === subjectId)) {
+      setModalError('Kelas dan mapel tersebut sudah ada di daftar penugasan.');
+      return;
+    }
+    const kelas = classes.find((c) => c.id === classId);
+    const mapel = subjects.find((s) => s.id === subjectId);
+    setForm((f) => ({
+      ...f,
+      assignments: [...(f.assignments || []), {
+        class_id: classId,
+        subject_id: subjectId,
+        school_class: kelas || null,
+        subject: mapel || null,
+      }],
+      assign_class: '',
+      assign_subject: '',
+    }));
+    setModalError('');
+  };
+
+  const removeFormAssignment = (row) => {
+    setForm((f) => ({
+      ...f,
+      assignments: (f.assignments || []).filter((r) => !(r.class_id === row.class_id && r.subject_id === row.subject_id)),
+    }));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (photoUploading) return;
+    if (form.mode === 'edit' && form.assignments_loading) {
+      setModalError('Penugasan mengajar masih dimuat. Tunggu sebentar lalu simpan lagi.');
+      return;
+    }
     setSaving(true);
     setError('');
     setModalError('');
@@ -129,11 +184,39 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
           payload.password = form.password;
           payload.password_confirmation = form.password;
         }
-        await apiPost('/admin/teachers', payload);
-        onNotify?.(form.buat_akun
-          ? 'Guru baru beserta akun loginnya berhasil dibuat.'
-          : 'Data guru baru berhasil ditambahkan.');
+        const assignments = form.assignments || [];
+        const created = await apiPost('/admin/teachers', payload);
+        const teacherId = created?.teacher?.id;
+        let assignmentWarning = '';
+        if (assignments.length && !teacherId) {
+          assignmentWarning = 'ID guru baru tidak diterima dari server.';
+        } else if (assignments.length) {
+          try {
+            await apiPut(`/admin/teachers/${teacherId}/assignments`, {
+              assignments: assignments.map((r) => ({ class_id: r.class_id, subject_id: r.subject_id })),
+            });
+          } catch (err) {
+            assignmentWarning = err.message;
+          }
+        }
+        setForm(null);
+        await load();
+        await onDataChange?.();
+        if (assignmentWarning) {
+          onNotify?.(`Guru baru berhasil dibuat, tetapi penugasan mengajar gagal disimpan: ${assignmentWarning}`);
+          if (created?.teacher) {
+            setAssignTarget(created.teacher);
+            setAssignRows(assignments);
+            setAssignError(`Penugasan otomatis gagal disimpan: ${assignmentWarning}. Silakan simpan ulang di sini.`);
+          }
+        } else {
+          onNotify?.(form.buat_akun
+            ? `Guru baru${assignments.length ? ` dan ${assignments.length} penugasan mengajar` : ''} beserta akun loginnya berhasil dibuat.`
+            : `Data guru baru${assignments.length ? ` dan ${assignments.length} penugasan mengajar` : ''} berhasil ditambahkan.`);
+        }
+        return;
       } else {
+        const assignments = form.assignments || [];
         const payload = { ...profil };
         if (form.buat_akun) {
           payload.create_account = true;
@@ -147,13 +230,35 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
             'Data guru tersimpan, tetapi akun login belum dibuat. Server API perlu diperbarui agar fitur ini aktif.',
           );
         }
-        onNotify?.(form.buat_akun
-          ? 'Data guru diperbarui dan akun login berhasil dibuat.'
-          : 'Data guru berhasil diperbarui.');
+        const savedTeacher = result?.teacher || { id: form.id, nama: form.nama };
+        let assignmentWarning = '';
+        if (form.assignments_loaded) {
+          try {
+            await apiPut(`/admin/teachers/${form.id}/assignments`, {
+              assignments: assignments.map((r) => ({ class_id: r.class_id, subject_id: r.subject_id })),
+            });
+          } catch (err) {
+            assignmentWarning = err.message;
+          }
+        }
+        setForm(null);
+        await load();
+        await onDataChange?.();
+        if (assignmentWarning) {
+          onNotify?.(`Data guru berhasil diperbarui, tetapi penugasan mengajar gagal disimpan: ${assignmentWarning}`);
+          setAssignTarget(savedTeacher);
+          setAssignRows(assignments);
+          setAssignError(`Penugasan otomatis gagal disimpan: ${assignmentWarning}. Silakan simpan ulang di sini.`);
+        } else {
+          const base = form.buat_akun
+            ? 'Data guru diperbarui dan akun login berhasil dibuat.'
+            : 'Data guru berhasil diperbarui.';
+          onNotify?.(form.assignments_loaded
+            ? `${base.replace(/\.$/, '')} dan penugasan mengajar disimpan.`
+            : `${base} Daftar penugasan tidak diubah karena gagal dimuat.`);
+        }
+        return;
       }
-      setForm(null);
-      await load();
-      await onDataChange?.();
     } catch (err) {
       setError(err.message);
       setModalError(err.message);
@@ -197,6 +302,102 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
       setModalError(err.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openEditForm = async (teacher, acc, createAccount = false) => {
+    setError('');
+    setModalError('');
+    const id = teacher.id;
+    setForm({
+      mode: 'edit',
+      id,
+      has_account: createAccount ? false : Boolean(acc),
+      buat_akun: createAccount,
+      username: suggestUsername(teacher.nama),
+      password: '',
+      nama: teacher.nama || '',
+      gelar: teacher.gelar || '',
+      jabatan: teacher.jabatan || '',
+      department: teacher.department || '',
+      email: teacher.email || '',
+      jam_kerja: teacher.jam_kerja || '',
+      foto_url: teacher.foto_url || '',
+      assignments: [],
+      assignments_loading: true,
+      assignments_loaded: false,
+      assignments_error: '',
+    });
+    try {
+      const rows = await apiListAll(`/admin/teachers/${id}/assignments`);
+      setForm((f) => (f && f.mode === 'edit' && f.id === id
+        ? { ...f, assignments: rows, assignments_loading: false, assignments_loaded: true, assignments_error: '' }
+        : f));
+    } catch (err) {
+      setForm((f) => (f && f.mode === 'edit' && f.id === id
+        ? { ...f, assignments_loading: false, assignments_error: err.message }
+        : f));
+    }
+  };
+
+  const openAssignments = async (teacher) => {
+    setAssignTarget(teacher);
+    setAssignRows([]);
+    setAssignClass('');
+    setAssignSubject('');
+    setAssignError('');
+    setAssignLoading(true);
+    try {
+      const rows = await apiListAll(`/admin/teachers/${teacher.id}/assignments`);
+      setAssignRows(rows);
+    } catch (err) {
+      setAssignError('Gagal memuat penugasan: ' + err.message);
+    } finally {
+      setAssignLoading(false);
+    }
+  };
+
+  const addAssignmentRow = () => {
+    if (!assignClass || !assignSubject) {
+      setAssignError('Pilih kelas dan mata pelajaran terlebih dahulu.');
+      return;
+    }
+    if (assignRows.some((r) => r.class_id === assignClass && r.subject_id === assignSubject)) {
+      setAssignError('Kelas dan mapel tersebut sudah ada di daftar penugasan.');
+      return;
+    }
+    const kelas = classes.find((c) => c.id === assignClass);
+    const mapel = subjects.find((s) => s.id === assignSubject);
+    setAssignRows((prev) => [...prev, {
+      id: `baru-${assignClass}-${assignSubject}`,
+      class_id: assignClass,
+      subject_id: assignSubject,
+      school_class: kelas || null,
+      subject: mapel || null,
+    }]);
+    setAssignError('');
+  };
+
+  const removeAssignmentRow = (row) => {
+    setAssignRows((prev) => prev.filter((r) => !(r.class_id === row.class_id && r.subject_id === row.subject_id)));
+  };
+
+  const saveAssignments = async () => {
+    if (!assignTarget) return;
+    setAssignSaving(true);
+    setAssignError('');
+    try {
+      const saved = await apiPut(`/admin/teachers/${assignTarget.id}/assignments`, {
+        assignments: assignRows.map((r) => ({ class_id: r.class_id, subject_id: r.subject_id })),
+      });
+      setAssignRows(saved);
+      onNotify?.(`Penugasan mengajar ${assignTarget.nama} berhasil disimpan.`);
+      setAssignTarget(null);
+      await onDataChange?.();
+    } catch (err) {
+      setAssignError(err.message);
+    } finally {
+      setAssignSaving(false);
     }
   };
 
@@ -311,52 +512,24 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
                         <button
                           className="apm-btn-small"
                           title="Edit data guru"
-                          onClick={() => {
-                            setError('');
-                            setModalError('');
-                            setForm({
-                              mode: 'edit',
-                              id: t.id,
-                              has_account: Boolean(acc),
-                              buat_akun: false,
-                              username: suggestUsername(t.nama),
-                              password: '',
-                              nama: t.nama || '',
-                              gelar: t.gelar || '',
-                              jabatan: t.jabatan || '',
-                              department: t.department || '',
-                              email: t.email || '',
-                              jam_kerja: t.jam_kerja || '',
-                              foto_url: t.foto_url || '',
-                            });
-                          }}
+                          onClick={() => openEditForm(t, acc)}
                         >
                           <Edit3 size={13} />
                           Edit
+                        </button>
+                        <button
+                          className="apm-btn-small"
+                          title="Atur kelas dan mapel yang diampu"
+                          onClick={() => openAssignments(t)}
+                        >
+                          <BookOpen size={13} />
+                          Penugasan
                         </button>
                         {!acc && (
                           <button
                             className="apm-btn-small"
                             title="Buatkan akun login untuk guru ini"
-                            onClick={() => {
-                              setError('');
-                              setModalError('');
-                              setForm({
-                                mode: 'edit',
-                                id: t.id,
-                                has_account: false,
-                                buat_akun: true,
-                                username: suggestUsername(t.nama),
-                                password: '',
-                                nama: t.nama || '',
-                                gelar: t.gelar || '',
-                                jabatan: t.jabatan || '',
-                                department: t.department || '',
-                                email: t.email || '',
-                                jam_kerja: t.jam_kerja || '',
-                                foto_url: t.foto_url || '',
-                              });
-                            }}
+                            onClick={() => openEditForm(t, acc, true)}
                           >
                             <UserPlus size={13} />
                             Buat Akun
@@ -533,12 +706,102 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
                       )}
                     </>
                   )}
+
+                  <div className="apm-field apm-field-full apm-form-assign">
+                    <label>
+                      Penugasan mengajar{form.mode === 'add' ? ' (opsional)' : ''}
+                    </label>
+                    <p className="apm-hint">
+                      {form.mode === 'add'
+                        ? 'Tentukan kelas dan mapel yang diampu. Penugasan ini bisa diatur sekarang atau ditambahkan nanti lewat tombol Penugasan.'
+                        : 'Ubah daftar kelas dan mapel di bawah, lalu simpan. Menghapus semua baris akan mencabut seluruh penugasan guru ini.'}
+                    </p>
+                    {form.mode === 'edit' && form.assignments_loading ? (
+                      <p className="apm-muted">Memuat penugasan mengajar…</p>
+                    ) : form.mode === 'edit' && form.assignments_error ? (
+                      <div className="apm-error-box" role="alert">
+                        <AlertCircle size={16} />
+                        <span>
+                          Gagal memuat penugasan: {form.assignments_error}. Daftar penugasan
+                          tidak akan diubah saat menyimpan.
+                        </span>
+                      </div>
+                    ) : (
+                      <>
+                      <div className="apm-form-grid">
+                        <div className="apm-field">
+                          <label>Kelas</label>
+                          <select
+                            className="apm-input"
+                            value={form.assign_class || ''}
+                            onChange={set('assign_class')}
+                          >
+                            <option value="">— Pilih kelas —</option>
+                            {classes.map((c) => <option key={c.id} value={c.id}>{c.nama}</option>)}
+                          </select>
+                        </div>
+                        <div className="apm-field">
+                          <label>Mata Pelajaran</label>
+                          <select
+                            className="apm-input"
+                            value={form.assign_subject || ''}
+                            onChange={set('assign_subject')}
+                          >
+                            <option value="">— Pilih mapel —</option>
+                            {subjects.map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
+                          </select>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="apm-btn-small"
+                        onClick={addFormAssignment}
+                        disabled={!form.assign_class || !form.assign_subject}
+                        style={{ marginTop: 10, alignSelf: 'flex-start' }}
+                      >
+                        <Plus size={13} />
+                        Tambah ke Daftar
+                      </button>
+
+                      {(form.assignments || []).length > 0 && (
+                        <div className="apm-assign-list">
+                          {(form.assignments || []).map((row) => (
+                            <div className="apm-assign-row" key={`${row.class_id}-${row.subject_id}`}>
+                              <div>
+                                <strong>{row.school_class?.nama || 'Kelas'}</strong>
+                                <span className="apm-muted"> · {row.subject?.nama || 'Mata pelajaran'}</span>
+                              </div>
+                              <button
+                                type="button"
+                                className="apm-btn-small apm-btn-danger-soft"
+                                onClick={() => removeFormAssignment(row)}
+                                title="Hapus penugasan"
+                              >
+                                <Trash2 size={13} />
+                                Hapus
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {form.mode === 'edit' && (form.assignments || []).length === 0 && (
+                        <p className="apm-muted">
+                          Belum ada penugasan mengajar untuk guru ini.
+                        </p>
+                      )}
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
 
               <div className="apm-modal-actions">
                 <button type="button" className="apm-btn-ghost" onClick={() => setForm(null)}>Batal</button>
-                <button type="submit" className="apm-btn-solid" disabled={saving || photoUploading}>
+                <button
+                  type="submit"
+                  className="apm-btn-solid"
+                  disabled={saving || photoUploading || (form.mode === 'edit' && form.assignments_loading)}
+                >
                   <Users size={15} />
                   <span>
                     {photoUploading
@@ -601,6 +864,106 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {assignTarget && createPortal(
+        <div className="apm-modal-overlay" onClick={() => setAssignTarget(null)}>
+          <div className="apm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="apm-modal-head">
+              <h4>Penugasan Mengajar — {assignTarget.nama}</h4>
+              <button className="apm-modal-close" onClick={() => setAssignTarget(null)} aria-label="Tutup">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="apm-modal-form">
+              <div className="apm-modal-body">
+                <p className="apm-hint" style={{ marginBottom: 14 }}>
+                  Guru hanya dapat membuat materi, tugas, dan ujian pada kombinasi kelas dan
+                  mata pelajaran yang ditetapkan di sini. Tanpa penugasan, guru tidak bisa
+                  menambahkan konten.
+                </p>
+
+                {assignError && (
+                  <div className="apm-error-box" role="alert" style={{ marginBottom: 14 }}>
+                    <AlertCircle size={16} />
+                    <span>{assignError}</span>
+                  </div>
+                )}
+
+                <div className="apm-form-grid">
+                  <div className="apm-field">
+                    <label>Kelas</label>
+                    <select className="apm-input" value={assignClass} onChange={(e) => setAssignClass(e.target.value)}>
+                      <option value="">— Pilih kelas —</option>
+                      {classes.map((c) => <option key={c.id} value={c.id}>{c.nama}</option>)}
+                    </select>
+                  </div>
+                  <div className="apm-field">
+                    <label>Mata Pelajaran</label>
+                    <select className="apm-input" value={assignSubject} onChange={(e) => setAssignSubject(e.target.value)}>
+                      <option value="">— Pilih mapel —</option>
+                      {subjects.map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
+                    </select>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="apm-btn-small"
+                  onClick={addAssignmentRow}
+                  disabled={!assignClass || !assignSubject}
+                  style={{ marginTop: 10 }}
+                >
+                  <Plus size={13} />
+                  Tambah ke Daftar
+                </button>
+
+                {assignLoading ? (
+                  <p className="apm-muted" style={{ marginTop: 14 }}>Memuat penugasan…</p>
+                ) : assignRows.length === 0 ? (
+                  <p className="apm-muted" style={{ marginTop: 14 }}>
+                    Belum ada penugasan. Guru ini belum bisa menambahkan materi atau tugas.
+                  </p>
+                ) : (
+                  <div className="apm-assign-list">
+                    {assignRows.map((row) => (
+                      <div className="apm-assign-row" key={`${row.class_id}-${row.subject_id}`}>
+                        <div>
+                          <strong>{row.school_class?.nama || 'Kelas'}</strong>
+                          <span className="apm-muted"> · {row.subject?.nama || 'Mata pelajaran'}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="apm-btn-small apm-btn-danger-soft"
+                          onClick={() => removeAssignmentRow(row)}
+                          title="Hapus penugasan"
+                        >
+                          <Trash2 size={13} />
+                          Hapus
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="apm-modal-actions">
+                <button type="button" className="apm-btn-ghost" onClick={() => setAssignTarget(null)}>Batal</button>
+                <button
+                  type="button"
+                  className="apm-btn-solid"
+                  onClick={saveAssignments}
+                  disabled={assignSaving || assignLoading}
+                >
+                  <BookOpen size={15} />
+                  <span>{assignSaving ? 'Menyimpan…' : 'Simpan Penugasan'}</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>,
         document.body

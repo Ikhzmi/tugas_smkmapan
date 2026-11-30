@@ -51,6 +51,7 @@ const mapTeacher = (t) => ({
   bio: t.bio,
   hours: t.jam_kerja,
   email: t.email,
+  isPrincipal: t.is_principal === true,
 });
 
 const mapEskul = (e) => ({
@@ -209,10 +210,13 @@ function mapSchoolInfo(settings) {
     instagram: pick(s.instagram, SCHOOL_INFO_DEFAULTS.instagram),
     operatingHours: pick(s.jam_pelayanan, pick(settings.kontak?.jam_pelayanan, SCHOOL_INFO_DEFAULTS.operatingHours)),
     principal: pick(
-      s.kepala_sekolah,
+      settings.principal?.nama,
       pick(
-        settings.profil?.kepala_sekolah === 'Luliadi, M.Pd' ? '' : settings.profil?.kepala_sekolah,
-        SCHOOL_INFO_DEFAULTS.principal,
+        s.kepala_sekolah,
+        pick(
+          settings.profil?.kepala_sekolah === 'Luliadi, M.Pd' ? '' : settings.profil?.kepala_sekolah,
+          SCHOOL_INFO_DEFAULTS.principal,
+        ),
       ),
     ),
     logoUrl: pick(s.logo_url, SCHOOL_INFO_DEFAULTS.logoUrl),
@@ -220,7 +224,7 @@ function mapSchoolInfo(settings) {
       text: pick(s.kutipan, SCHOOL_INFO_DEFAULTS.quote.text),
       author: pick(s.kutipan_penulis, SCHOOL_INFO_DEFAULTS.quote.author),
     },
-    principalPhoto: '',
+    principalPhoto: settings.principal?.foto_url || '',
   };
 }
 
@@ -247,7 +251,6 @@ function schoolInfoToSettings(info) {
   set('whatsapp', info.whatsapp);
   set('instagram', info.instagram);
   set('jam_pelayanan', info.operatingHours);
-  set('kepala_sekolah', info.principal);
   set('logo_url', info.logoUrl);
   if (info.quote) {
     if (info.quote.text !== undefined) patch.kutipan = info.quote.text ?? '';
@@ -436,6 +439,17 @@ export function ContentProvider({ children }) {
         .filter((t) => t.is_active !== false)
         .map(mapTeacher);
 
+      // Sumber kebenaran kepala sekolah adalah tabel teachers. Data ini
+      // menimpa teks lama di site_settings agar landing page selalu sinkron.
+      const principal = mappedTeachers.find((t) => t.isPrincipal)
+        || mappedTeachers.find((t) => /^kepala sekolah$/i.test(t.role || ''));
+
+      if (principal) {
+        schoolInfo.principal = principal.name;
+        schoolInfo.principalPhoto = principal.image;
+        schoolInfo.principalId = principal.id;
+      }
+
       // Jurusan non-aktif tetap dibutuhkan CMS supaya bisa ditampilkan lagi,
       // tetapi tidak boleh dipakai komponen landing page.
       const mappedMajors = (majorsRows || []).map(mapMajor);
@@ -528,7 +542,6 @@ export function ContentProvider({ children }) {
     if (extras.visi !== undefined) patch.visi = extras.visi;
     if (extras.misi !== undefined) patch.misi = extras.misi;
     if (extras.tujuan !== undefined) patch.tujuan = extras.tujuan;
-    if (extras.principal) patch.kepala_sekolah = extras.principal;
     if (extras.sejarahJudul !== undefined) patch.sejarah_judul = extras.sejarahJudul;
     if (extras.sejarahParagraf !== undefined) patch.sejarah_paragraf = extras.sejarahParagraf;
     if (extras.sejarahMilestones !== undefined) patch.sejarah_milestones = extras.sejarahMilestones;

@@ -1886,9 +1886,12 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
                           <input 
                             type="text" 
                             value={editSchool.principal || ''} 
-                            onChange={(e) => setEditSchool({ ...editSchool, principal: e.target.value })}
-                            placeholder="Nama Lengkap & Gelar Kepala Sekolah"
+                            readOnly
+                            placeholder="Belum ada guru bertanda Kepala Sekolah"
                           />
+                          <span className="form-helper">
+                            Mengikuti data guru bertanda Kepala Sekolah. Ubah di tab Data Guru.
+                          </span>
                         </div>
 
                         <div className="form-group full-width">

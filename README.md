@@ -25,6 +25,8 @@ Seluruh data diambil dari **SMKM 8 Medan API** (Laravel 13 + Sanctum) melalui `s
 
 - Hero, profil, visi/misi, program keahlian, fasilitas, galeri, ekstrakurikuler, direktori guru, dan kontak.
 - Modal PPDB dengan empat kartu jurusan dan tautan WhatsApp.
+- Nama dan foto kepala sekolah mengikuti guru yang ditandai **Kepala Sekolah**
+  di tab Data Guru, bukan input teks terpisah di CMS.
 - Modal video profil, tema terang/gelap, dan navigasi responsif.
 - Halaman **404 kustom** untuk route yang tidak dikenal, dengan CTA kembali ke beranda atau portal.
 
@@ -194,9 +196,9 @@ Route tak dikenal tetap dilayani SPA dan menampilkan halaman 404 kustom dengan `
 
 ## Pengujian Blackbox
 
-Laporan lengkap ada di [`blackbox-testing-smkmapan.html`](./blackbox-testing-smkmapan.html) dan [`blackbox-testing-smkmapan.docx`](./blackbox-testing-smkmapan.docx): **100 skenario, 100 lulus**, dengan enam temuan yang diperbaiki dan diuji ulang.
+Laporan lengkap ada di [`blackbox-testing-smkmapan.html`](./blackbox-testing-smkmapan.html) dan [`blackbox-testing-smkmapan.docx`](./blackbox-testing-smkmapan.docx): **89 skenario, 89 lulus**. Seluruh temuan pengujian telah diperbaiki dan diuji ulang; laporan disusun mengikuti format dokumen hasil pengujian black box.
 
-Cakupan: halaman publik, autentikasi/sesi, CMS admin, portal guru, portal siswa/CBT, API dan keamanan, serta halaman 404 pada viewport 360/768/1280/1440 px.
+Cakupan: halaman publik, autentikasi/sesi, CMS admin, portal guru, portal siswa/CBT, serta API dan keamanan pada viewport 360/768/1280/1440 px.
 
 ---
 

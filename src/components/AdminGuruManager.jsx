@@ -24,6 +24,7 @@ const emptyForm = {
   nama: '',
   gelar: '',
   jabatan: '',
+  is_principal: false,
   department: '',
   email: '',
   jam_kerja: '',
@@ -198,6 +199,7 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
         gelar: form.gelar.trim() || null,
         jabatan: form.jabatan.trim() || null,
         department: form.department.trim() || null,
+        is_principal: !!form.is_principal,
         email: form.email.trim() || null,
         jam_kerja: form.jam_kerja.trim() || null,
         foto_url: fotoUrl,
@@ -344,6 +346,7 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
       nama: teacher.nama || '',
       gelar: teacher.gelar || '',
       jabatan: teacher.jabatan || '',
+      is_principal: teacher.is_principal === true,
       department: teacher.department || '',
       email: teacher.email || '',
       jam_kerja: teacher.jam_kerja || '',
@@ -523,6 +526,7 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
                     <td>
                       <strong>{t.nama}</strong>
                       {t.gelar ? <span className="apm-muted">, {t.gelar}</span> : null}
+                      {t.is_principal ? <span className="apm-badge apm-badge-ok">Kepala Sekolah</span> : null}
                     </td>
                     <td>{t.jabatan || '-'}</td>
                     <td>{t.department || '-'}</td>
@@ -697,6 +701,15 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
                     <label>Jam kerja</label>
                     <input className="apm-input" value={form.jam_kerja} onChange={set('jam_kerja')} placeholder="Senin – Jumat, 07.30 – 15.00" />
                   </div>
+
+                  <label className="apm-checkbox apm-field-full">
+                    <input
+                      type="checkbox"
+                      checked={!!form.is_principal}
+                      onChange={(e) => setForm((f) => ({ ...f, is_principal: e.target.checked }))}
+                    />
+                    Jadikan Kepala Sekolah (nama dan foto tampil di landing page)
+                  </label>
 
                   {(form.mode === 'add' || !form.has_account) && (
                     <>

@@ -114,7 +114,7 @@ const majorIcons = {
   AKL: Calculator,
   DKV: Palette,
   TKJ: Network,
-  TBSM: Wrench,
+  TSM: Wrench,
 }
 
 const pillTransition = { type: 'spring', stiffness: 380, damping: 32 }

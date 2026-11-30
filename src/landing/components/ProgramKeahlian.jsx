@@ -12,8 +12,8 @@ const icons = {
   wrench: Wrench,
 }
 
-const iconByCode = { tkj: 'network', dkv: 'palette', akl: 'calculator', tbsm: 'wrench' }
-const invertByCode = { akl: true, tbsm: true }
+const iconByCode = { tkj: 'network', dkv: 'palette', akl: 'calculator', tsm: 'wrench' }
+const invertByCode = { akl: true, tsm: true }
 
 function waLink(number, name) {
   const digits = String(number || '').replace(/\D/g, '')
@@ -45,7 +45,7 @@ function mapMajorToProgram(m, whatsapp) {
     icon: iconFor(m, code),
     accent: m.color || '#38BDF8',
     image: m.facilityImage || m.image,
-    // Ilustrasi bawaan AKL/TBSM diinversi agar kontras di kartu gelap;
+    // Ilustrasi bawaan AKL/TSM diinversi agar kontras di kartu gelap;
     // foto hasil unggahan admin tidak boleh ikut dibalik warnanya.
     imageInvert: !m.photo && (invertByCode[code] || false),
     href: waLink(whatsapp, m.name),

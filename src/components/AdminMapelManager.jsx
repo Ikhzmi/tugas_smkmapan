@@ -29,6 +29,7 @@ export default function AdminMapelManager({ onNotify }) {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(null);
   const [q, setQ] = useState('');
+  const [classMappingReady, setClassMappingReady] = useState(true);
 
   const load = useCallback(async () => {
     setError('');
@@ -38,14 +39,21 @@ export default function AdminMapelManager({ onNotify }) {
         apiListAll('/admin/majors'),
         apiListAll('/admin/classes'),
       ]);
+      const hasClassMapping = subjects.length === 0
+        || subjects.every((s) => Array.isArray(s.classes));
+      setClassMappingReady(hasClassMapping);
+      if (!hasClassMapping) {
+        setError('API backend yang terhubung masih versi lama: data kelas per mapel tidak dikirim. Deploy ulang backend terbaru agar pemetaan kelas bisa disimpan.');
+      }
       setRows(subjects.map((s) => ({
         ...s,
         majors: s.major || null,
-        classes: s.classes || [],
+        classes: Array.isArray(s.classes) ? s.classes : [],
       })));
       setMajors(majorList);
       setClasses(classList.map((c) => ({ ...c, majors: c.major || null })));
     } catch (err) {
+      setClassMappingReady(true);
       setError('Gagal memuat data: ' + err.message);
       setRows([]);
       setMajors([]);
@@ -112,6 +120,10 @@ export default function AdminMapelManager({ onNotify }) {
       setModalError('Nama mata pelajaran wajib diisi.');
       return;
     }
+    if (!classMappingReady) {
+      setModalError('Backend API belum mendukung pemetaan kelas. Deploy backend terbaru lalu muat ulang halaman ini.');
+      return;
+    }
     if (classes.length > 0 && form.class_ids.length === 0) {
       setModalError('Pilih minimal satu kelas yang memakai mata pelajaran ini.');
       return;
@@ -125,13 +137,22 @@ export default function AdminMapelManager({ onNotify }) {
       class_ids: form.class_ids,
     };
     try {
-      if (form.mode === 'edit') {
-        await apiPatch(`/admin/subjects/${form.id}`, payload);
-        onNotify?.('Mata pelajaran berhasil diperbarui.');
-      } else {
-        await apiPost('/admin/subjects', payload);
-        onNotify?.('Mata pelajaran baru berhasil ditambahkan.');
+      const saved = form.mode === 'edit'
+        ? await apiPatch(`/admin/subjects/${form.id}`, payload)
+        : await apiPost('/admin/subjects', payload);
+
+      const savedClassIds = new Set((saved?.classes || []).map((c) => c.id));
+      const missing = payload.class_ids.filter((id) => !savedClassIds.has(id));
+      if (payload.class_ids.length > 0 && missing.length > 0) {
+        setForm(null);
+        await load();
+        setError('Mata pelajaran tersimpan, tetapi kelas yang dipilih tidak tersimpan. Backend API masih versi lama atau belum memproses class_ids; cek daftar sebelum mengulang.');
+        return;
       }
+
+      onNotify?.(form.mode === 'edit'
+        ? 'Mata pelajaran berhasil diperbarui.'
+        : 'Mata pelajaran baru berhasil ditambahkan.');
       setForm(null);
       await load();
     } catch (err) {

@@ -298,14 +298,15 @@ export function ProfilSekolah() {
   const c = sectionCopy?.profil || {}
   const reduceMotion = useReducedMotion()
 
-  const principalName = schoolInfo?.principal || ''
-  const normalizedPrincipalName = principalName.trim().toLocaleLowerCase('id')
-  const principalPhoto =
+  const normalizedPrincipalName = String(schoolInfo?.principal || '').trim().toLocaleLowerCase('id')
+  const principalTeacher =
+    (teachers || []).find((teacher) => teacher.isPrincipal) ||
+    (teachers || []).find((teacher) => /^kepala sekolah$/i.test((teacher.role || '').trim())) ||
     (teachers || []).find(
       (teacher) => teacher.name?.trim().toLocaleLowerCase('id') === normalizedPrincipalName,
-    )?.image ||
-    (teachers || []).find((teacher) => /^kepala sekolah$/i.test((teacher.role || '').trim()))?.image ||
-    ''
+    )
+  const principalName = principalTeacher?.name || schoolInfo?.principal || ''
+  const principalPhoto = principalTeacher?.image || schoolInfo?.principalPhoto || ''
   const schoolName = schoolInfo?.name || 'SMK Muhammadiyah 8 Medan'
   const brandTagline = appearance?.tagline || 'Tunas Bangsa Berkarakter'
   const brandLogo = appearance?.logoUrl || ''
@@ -347,8 +348,8 @@ export function ProfilSekolah() {
   }
 
   const kepalaSekolah = {
-    name: schoolInfo?.principal || '',
-    role: 'Kepala SMK Muhammadiyah 8 Medan',
+    name: principalName,
+    role: principalTeacher?.role || 'Kepala SMK Muhammadiyah 8 Medan',
     greeting: profileExtras?.kepsekSambutan || '',
     message: profileExtras?.kepsekPesan || [],
     cardFront: principalPhoto

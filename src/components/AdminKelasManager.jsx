@@ -5,6 +5,8 @@ import {
   UserPlus, Upload, ArrowUpCircle, UserCheck,
 } from 'lucide-react';
 import { apiListAll, apiPost, apiPatch, apiDelete } from '../lib/api';
+import useConfirmDialog from '../hooks/useConfirmDialog';
+import AdminBusyOverlay from './ui/AdminBusyOverlay';
 import { parseStudentFile } from '../lib/studentImport';
 import './AdminPeopleManager.css';
 
@@ -53,6 +55,8 @@ export default function AdminKelasManager({ onNotify }) {
   const [promote, setPromote] = useState(null); // { sourceId, targetId }
   const [importState, setImportState] = useState(null); // { classId, rows, errors, fileName, sheetName }
   const [importing, setImporting] = useState(false);
+  const [actionBusy, setActionBusy] = useState('');
+  const { confirm, confirmDialog } = useConfirmDialog();
   const fileRef = useRef(null);
   const importClassRef = useRef('');
 
@@ -138,23 +142,27 @@ export default function AdminKelasManager({ onNotify }) {
     }
   };
 
-  const handleClassDelete = async (c) => {
+  const handleClassDelete = (c) => {
     const jumlah = (studentsByClass.get(c.id) || []).length;
-    const pesan = jumlah > 0
-      ? `Hapus kelas "${c.nama}"? ${jumlah} siswa di kelas ini akan menjadi TANPA KELAS (data siswa tidak hilang).`
-      : `Hapus kelas "${c.nama}" dari database?`;
-    if (!window.confirm(pesan)) return;
-    setError('');
-    try {
-      await apiDelete(`/admin/classes/${c.id}`);
-      onNotify?.('Kelas berhasil dihapus.');
-      await load();
-    } catch (err) {
-      setError(err.message);
-    }
+    confirm({
+      title: 'Hapus kelas?',
+      message: jumlah > 0
+        ? `Kelas "${c.nama}" akan dihapus. ${jumlah} siswa di kelas ini menjadi TANPA KELAS, data siswa tetap aman.`
+        : `Kelas "${c.nama}" akan dihapus dari database.`,
+      confirmText: 'Hapus Kelas',
+      tone: 'danger',
+      onConfirm: async () => {
+        setError('');
+        await apiDelete(`/admin/classes/${c.id}`);
+        onNotify?.('Kelas berhasil dihapus.');
+        await load();
+      },
+      onError: (err) => setError(err.message),
+    });
   };
 
   const handleWaliChange = async (c, teacherId) => {
+    setActionBusy('Menyimpan wali kelas');
     setError('');
     try {
       await apiPatch(`/admin/classes/${c.id}`, { wali_kelas_id: teacherId || null });
@@ -162,6 +170,8 @@ export default function AdminKelasManager({ onNotify }) {
       await load();
     } catch (err) {
       setError(err.message);
+    } finally {
+      setActionBusy('');
     }
   };
 
@@ -202,17 +212,20 @@ export default function AdminKelasManager({ onNotify }) {
     }
   };
 
-  const handleStudentDelete = async (s) => {
-    const pesan = `Hapus siswa "${s.nama}" dari data kelas? Akun LMS yang tertaut juga akan dihapus.`;
-    if (!window.confirm(pesan)) return;
-    setError('');
-    try {
-      await apiDelete(`/admin/students/${s.id}`);
-      onNotify?.('Data siswa berhasil dihapus.');
-      await load();
-    } catch (err) {
-      setError(err.message);
-    }
+  const handleStudentDelete = (s) => {
+    confirm({
+      title: 'Hapus siswa dari kelas?',
+      message: `Siswa "${s.nama}" akan dihapus dari data kelas. Akun LMS yang tertaut juga akan dihapus.`,
+      confirmText: 'Hapus Siswa',
+      tone: 'danger',
+      onConfirm: async () => {
+        setError('');
+        await apiDelete(`/admin/students/${s.id}`);
+        onNotify?.('Data siswa berhasil dihapus.');
+        await load();
+      },
+      onError: (err) => setError(err.message),
+    });
   };
 
   /* ------------------------- NAIK KELAS ------------------------- */
@@ -835,6 +848,13 @@ export default function AdminKelasManager({ onNotify }) {
         </div>,
         document.body
       )}
+
+      {confirmDialog}
+      <AdminBusyOverlay
+        show={saving || importing || Boolean(actionBusy)}
+        label={importing ? 'Mengimpor data siswa' : actionBusy || (promote ? 'Menaikkan siswa ke kelas baru' : classForm ? 'Menyimpan data kelas' : studentForm ? 'Menyimpan data siswa' : 'Memproses data kelas')}
+        detail={importing ? `Menambahkan ${importState?.rows?.length || 0} siswa ke kelas...` : actionBusy ? 'Menyinkronkan perubahan dengan server...' : 'Memperbarui daftar kelas dan siswa...'}
+      />
     </div>
   );
 }

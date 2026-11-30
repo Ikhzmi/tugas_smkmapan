@@ -4,6 +4,7 @@ import {
   Eye, EyeOff, Loader2, RefreshCw,
 } from 'lucide-react';
 import { apiGet, apiPut } from '../lib/api';
+import AdminBusyOverlay from './ui/AdminBusyOverlay';
 import './AdminExamSettings.css';
 
 export default function AdminExamSettings({ hideHeader = false }) {
@@ -135,6 +136,12 @@ export default function AdminExamSettings({ hideHeader = false }) {
         Catatan: saat fitur dimatikan, menu Ujian disembunyikan dari guru &amp; siswa. Pengaturan ini
         tersimpan di server dan berlaku untuk semua pengguna.
       </p>
+
+      <AdminBusyOverlay
+        show={saving}
+        label="Menyimpan pengaturan ujian"
+        detail="Menerapkan status fitur CBT untuk seluruh pengguna..."
+      />
     </div>
   );
 }

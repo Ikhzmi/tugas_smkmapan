@@ -4,6 +4,8 @@ import {
   CalendarDays, Plus, Edit3, Trash2, RefreshCw, AlertCircle, X,
 } from 'lucide-react';
 import { apiListAll, apiPost, apiPatch, apiDelete } from '../lib/api';
+import useConfirmDialog from '../hooks/useConfirmDialog';
+import AdminBusyOverlay from './ui/AdminBusyOverlay';
 import './AdminPeopleManager.css';
 
 const HARI_LIST = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
@@ -47,6 +49,7 @@ export default function AdminJadwalManager({ onNotify }) {
   const [form, setForm] = useState(null);
   const [filterClass, setFilterClass] = useState('');
   const [filterHari, setFilterHari] = useState('');
+  const { confirm, confirmDialog } = useConfirmDialog();
 
   const load = useCallback(async () => {
     setError('');
@@ -182,18 +185,20 @@ export default function AdminJadwalManager({ onNotify }) {
     }
   };
 
-  const handleDelete = async (row) => {
-    const pesan = `Hapus jadwal ${HARI_LABEL[row.hari] || row.hari} ${fmtJam(row.jam_mulai)}–${fmtJam(row.jam_selesai)} `
-      + `${row.subjects?.nama || ''} (${row.classes?.nama || ''})? Jadwal ini akan hilang dari dashboard siswa & guru.`;
-    if (!window.confirm(pesan)) return;
-    setError('');
-    try {
-      await apiDelete(`/admin/schedules/${row.id}`);
-      onNotify?.('Jadwal roster berhasil dihapus.');
-      await load();
-    } catch (err) {
-      setError(err.message);
-    }
+  const handleDelete = (row) => {
+    confirm({
+      title: 'Hapus jadwal roster?',
+      message: `Jadwal ${HARI_LABEL[row.hari] || row.hari} ${fmtJam(row.jam_mulai)}-${fmtJam(row.jam_selesai)} ${row.subjects?.nama || ''} (${row.classes?.nama || ''}) akan dihapus dari dashboard siswa dan guru.`,
+      confirmText: 'Hapus Jadwal',
+      tone: 'danger',
+      onConfirm: async () => {
+        setError('');
+        await apiDelete(`/admin/schedules/${row.id}`);
+        onNotify?.('Jadwal roster berhasil dihapus.');
+        await load();
+      },
+      onError: (err) => setError(err.message),
+    });
   };
 
   return (
@@ -444,6 +449,13 @@ export default function AdminJadwalManager({ onNotify }) {
         </div>,
         document.body
       )}
+
+      {confirmDialog}
+      <AdminBusyOverlay
+        show={saving}
+        label="Menyimpan jadwal"
+        detail="Menyinkronkan roster kelas dan guru..."
+      />
     </div>
   );
 }

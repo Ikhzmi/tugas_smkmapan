@@ -7,6 +7,8 @@ import {
 import { apiListAll, apiPost, apiPatch, apiPut, apiDelete } from '../lib/api';
 
 import { uploadImage } from '../lib/uploadImage';
+import useConfirmDialog from '../hooks/useConfirmDialog';
+import AdminBusyOverlay from './ui/AdminBusyOverlay';
 import Pagination from './ui/Pagination';
 import { TableSkeleton, SkeletonLine } from './ui/Skeleton';
 import './AdminPeopleManager.css';
@@ -59,6 +61,7 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
   const [resetPw, setResetPw] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const { confirm, confirmDialog } = useConfirmDialog();
   const photoInputRef = useRef(null);
   const accountBoxRef = useRef(null);
 
@@ -294,21 +297,24 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
     }
   };
 
-  const handleDelete = async (row) => {
+  const handleDelete = (row) => {
     const acc = row.profile_id ? accByProfile[row.profile_id] : null;
-    const pesan = acc
-      ? `Hapus guru "${row.nama}" SEKALIGUS akun login ${acc.email || acc.username}? Data jadwal/materi miliknya akan ikut kebijakan database (on delete set null / cascade).`
-      : `Hapus guru "${row.nama}" dari direktori?`;
-    if (!window.confirm(pesan)) return;
-    setError('');
-    try {
-      await apiDelete(`/admin/teachers/${row.id}`);
-      onNotify?.('Data guru berhasil dihapus.');
-      await load();
-      await onDataChange?.();
-    } catch (err) {
-      setError(err.message);
-    }
+    confirm({
+      title: 'Hapus data guru?',
+      message: acc
+        ? `Guru "${row.nama}" dan akun login ${acc.email || acc.username} akan dihapus. Data jadwal dan materi miliknya mengikuti kebijakan database (set null / cascade).`
+        : `Guru "${row.nama}" akan dihapus dari direktori.`,
+      confirmText: 'Hapus Guru',
+      tone: 'danger',
+      onConfirm: async () => {
+        setError('');
+        await apiDelete(`/admin/teachers/${row.id}`);
+        onNotify?.('Data guru berhasil dihapus.');
+        await load();
+        await onDataChange?.();
+      },
+      onError: (err) => setError(err.message),
+    });
   };
 
   const handleReset = async (e) => {
@@ -1028,6 +1034,13 @@ export default function AdminGuruManager({ onNotify, onDataChange }) {
         </div>,
         document.body
       )}
+
+      {confirmDialog}
+      <AdminBusyOverlay
+        show={saving || photoUploading || assignSaving}
+        label={assignSaving ? 'Menyimpan penugasan' : photoUploading ? 'Mengunggah foto guru' : resetTarget ? 'Mereset kata sandi' : 'Menyimpan data guru'}
+        detail={assignSaving ? 'Menyinkronkan kelas dan mata pelajaran...' : photoUploading ? 'Mengoptimalkan dan mengunggah foto...' : resetTarget ? 'Mengatur ulang kata sandi akun guru...' : 'Memperbarui profil dan akun login guru...'}
+      />
     </div>
   );
 }

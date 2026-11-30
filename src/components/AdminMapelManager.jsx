@@ -4,6 +4,8 @@ import {
   BookOpen, Plus, Edit3, Trash2, RefreshCw, AlertCircle, X, Search,
 } from 'lucide-react';
 import { apiListAll, apiPost, apiPatch, apiDelete } from '../lib/api';
+import useConfirmDialog from '../hooks/useConfirmDialog';
+import AdminBusyOverlay from './ui/AdminBusyOverlay';
 import './AdminPeopleManager.css';
 
 const ROMAN_TINGKAT = { 10: 'X', 11: 'XI', 12: 'XII' };
@@ -30,6 +32,7 @@ export default function AdminMapelManager({ onNotify }) {
   const [form, setForm] = useState(null);
   const [q, setQ] = useState('');
   const [classMappingReady, setClassMappingReady] = useState(true);
+  const { confirm, confirmDialog } = useConfirmDialog();
 
   const load = useCallback(async () => {
     setError('');
@@ -162,17 +165,20 @@ export default function AdminMapelManager({ onNotify }) {
     }
   };
 
-  const handleDelete = async (row) => {
-    const pesan = `Hapus mata pelajaran "${row.nama}"? Pemetaan kelas, jadwal, tugas, dan ujian yang memakai mapel ini akan kehilangan referensinya.`;
-    if (!window.confirm(pesan)) return;
-    setError('');
-    try {
-      await apiDelete(`/admin/subjects/${row.id}`);
-      onNotify?.('Mata pelajaran berhasil dihapus.');
-      await load();
-    } catch (err) {
-      setError(err.message);
-    }
+  const handleDelete = (row) => {
+    confirm({
+      title: 'Hapus mata pelajaran?',
+      message: `Mata pelajaran "${row.nama}" akan dihapus permanen. Pemetaan kelas, jadwal, tugas, dan ujian yang memakai mapel ini akan kehilangan referensinya.`,
+      confirmText: 'Hapus Mapel',
+      tone: 'danger',
+      onConfirm: async () => {
+        setError('');
+        await apiDelete(`/admin/subjects/${row.id}`);
+        onNotify?.('Mata pelajaran berhasil dihapus.');
+        await load();
+      },
+      onError: (err) => setError(err.message),
+    });
   };
 
   return (
@@ -411,6 +417,13 @@ export default function AdminMapelManager({ onNotify }) {
         </div>,
         document.body
       )}
+
+      {confirmDialog}
+      <AdminBusyOverlay
+        show={saving}
+        label={form?.mode === 'add' ? 'Menambahkan mata pelajaran' : 'Menyimpan mata pelajaran'}
+        detail={form?.mode === 'add' ? 'Mendaftarkan mapel dan pemetaan kelas...' : 'Memperbarui data mapel dan pemetaan kelas...'}
+      />
     </div>
   );
 }

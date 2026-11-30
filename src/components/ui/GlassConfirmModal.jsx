@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertTriangle, Trash2, LogOut, Info, CheckCircle2, Loader2, X } from 'lucide-react';
+import { AlertTriangle, Trash2, LogOut, Info, CheckCircle2, X } from 'lucide-react';
 import './GlassConfirmModal.css';
 
 /**
@@ -83,7 +83,7 @@ export default function GlassConfirmModal({
           {/* Modal Card Ber-efek Glass */}
           <div className="glass-confirm-wrapper">
             <motion.div
-              className={`glass-confirm-card tone-${tone}`}
+              className={`glass-confirm-card tone-${tone}${loading ? ' is-loading' : ''}`}
               initial={{ opacity: 0, scale: 0.92, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.94, y: 10 }}
@@ -94,6 +94,12 @@ export default function GlassConfirmModal({
               }}
               onClick={(e) => e.stopPropagation()}
             >
+              {loading && (
+                <div className="glass-confirm-progress" aria-hidden="true">
+                  <span />
+                </div>
+              )}
+
               {/* Tombol Tutup Silang di Sudut Atas */}
               <button
                 type="button"
@@ -151,7 +157,11 @@ export default function GlassConfirmModal({
                 >
                   {loading ? (
                     <>
-                      <Loader2 size={16} className="glass-confirm-spinner" />
+                      <span className="glass-confirm-dots" aria-hidden="true">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
                       <span>Memproses...</span>
                     </>
                   ) : (

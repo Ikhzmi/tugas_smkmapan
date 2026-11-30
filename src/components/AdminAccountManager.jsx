@@ -5,6 +5,8 @@ import {
   ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { apiListAll, apiPost, apiPatch, apiDelete } from '../lib/api';
+import useConfirmDialog from '../hooks/useConfirmDialog';
+import AdminBusyOverlay from './ui/AdminBusyOverlay';
 import { TableSkeleton } from './ui/Skeleton';
 import './AdminPeopleManager.css';
 
@@ -29,6 +31,8 @@ export default function AdminAccountManager({ onNotify }) {
   const [form, setForm] = useState(null);
   const [resetTarget, setResetTarget] = useState(null);
   const [resetPw, setResetPw] = useState('');
+  const [roleSaving, setRoleSaving] = useState(null);
+  const { confirm, confirmDialog } = useConfirmDialog();
 
   const load = useCallback(async () => {
     setError('');
@@ -98,28 +102,33 @@ export default function AdminAccountManager({ onNotify }) {
 
   const handleRole = async (row, role) => {
     if (role === row.role) return;
+    setRoleSaving(row.user_id);
     setError('');
     try {
       await apiPatch(`/admin/accounts/${row.user_id}/role`, { role });
+      onNotify?.(`Role ${row.email || row.username || row.nama} diubah menjadi ${role}.`);
+      await load();
     } catch (err) {
       setError(err.message);
-      return;
+    } finally {
+      setRoleSaving(null);
     }
-    onNotify?.(`Role ${row.email || row.username || row.nama} diubah menjadi ${role}.`);
-    await load();
   };
 
-  const handleDelete = async (row) => {
-    if (!window.confirm(`Hapus akun ${row.email || row.username || row.nama} (role: ${row.role})? Data guru/siswa yang tertaut tidak ikut terhapus, hanya tautan akunnya yang dilepas.`)) return;
-    setError('');
-    try {
-      await apiDelete(`/admin/accounts/${row.user_id}`);
-    } catch (err) {
-      setError(err.message);
-      return;
-    }
-    onNotify?.(`Akun ${row.email} berhasil dihapus.`);
-    await load();
+  const handleDelete = (row) => {
+    confirm({
+      title: 'Hapus akun pengguna?',
+      message: `Akun ${row.email || row.username || row.nama} (role: ${row.role}) akan dihapus. Data guru atau siswa yang tertaut tidak ikut terhapus, hanya tautan akunnya yang dilepas.`,
+      confirmText: 'Hapus Akun',
+      tone: 'danger',
+      onConfirm: async () => {
+        setError('');
+        await apiDelete(`/admin/accounts/${row.user_id}`);
+        onNotify?.(`Akun ${row.email || row.username || row.nama} berhasil dihapus.`);
+        await load();
+      },
+      onError: (err) => setError(err.message),
+    });
   };
 
   const handleReset = async (e) => {
@@ -467,6 +476,13 @@ export default function AdminAccountManager({ onNotify }) {
         </div>,
         document.body
       )}
+
+      {confirmDialog}
+      <AdminBusyOverlay
+        show={saving || Boolean(roleSaving)}
+        label={roleSaving ? 'Mengubah role akun' : form ? 'Menyimpan akun pengguna' : 'Memproses permintaan'}
+        detail={roleSaving ? 'Menerapkan hak akses baru...' : form ? 'Membuat akun dan menyiapkan akses login...' : 'Memperbarui kata sandi akun...'}
+      />
     </div>
   );
 }

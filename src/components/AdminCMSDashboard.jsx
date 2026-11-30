@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   X, 
   LogOut, 
@@ -6,6 +7,8 @@ import {
   Download, 
   Upload, 
   CheckCircle2, 
+  AlertCircle,
+  AlertTriangle,
   Building2, 
   GraduationCap, 
   Users, 
@@ -54,6 +57,7 @@ import Pagination from './ui/Pagination';
 import { useHeaderScroll } from '../hooks/useHeaderScroll';
 import AnimatedThemeToggler from './AnimatedThemeToggler';
 import GlassConfirmModal from './ui/GlassConfirmModal';
+import AdminBusyOverlay from './ui/AdminBusyOverlay';
 import AppModal from './ui/AppModal';
 import MobileBottomNav from './MobileBottomNav';
 
@@ -315,7 +319,12 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
     staggerMs: 40,
     distance: 16,
   });
-  const [statusNotification, setStatusNotification] = useState('');
+  const [statusNotification, setStatusNotification] = useState(null);
+  const notificationTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (notificationTimerRef.current) clearTimeout(notificationTimerRef.current);
+  }, []);
 
   // ---- Affordance sidebar: beri tahu masih ada menu di bawah lipatan ----
   const sidebarRef = useRef(null);
@@ -516,9 +525,22 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
     );
   }
 
-  const showNotification = (msg) => {
-    setStatusNotification(msg);
-    setTimeout(() => setStatusNotification(''), 3500);
+  const showNotification = (message, tone = 'success') => {
+    if (!message) return;
+    if (notificationTimerRef.current) clearTimeout(notificationTimerRef.current);
+    const isError = tone === 'error' || /^(gagal|tidak bisa|error)\b/i.test(message);
+    const nextTone = isError ? 'error' : (tone === 'warning' ? 'warning' : 'success');
+    setStatusNotification({ message, tone: nextTone });
+    notificationTimerRef.current = setTimeout(() => {
+      setStatusNotification(null);
+      notificationTimerRef.current = null;
+    }, 4500);
+  };
+
+  const dismissNotification = () => {
+    if (notificationTimerRef.current) clearTimeout(notificationTimerRef.current);
+    notificationTimerRef.current = null;
+    setStatusNotification(null);
   };
 
   const PPDB_PAGE_SIZE = 10;
@@ -586,8 +608,8 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
           setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
           showNotification(successMessage);
         } catch (err) {
-          setConfirmState((prev) => ({ ...prev, loading: false }));
-          showNotification(`${errorPrefix}: ${err.message}`);
+          setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
+          showNotification(`${errorPrefix}: ${err.message}`, 'error');
         }
       },
     });
@@ -736,7 +758,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
           setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
           showNotification('Foto galeri berhasil dihapus.');
         } catch (err) {
-          setConfirmState((prev) => ({ ...prev, loading: false }));
+          setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
           showNotification('Gagal menghapus foto: ' + err.message);
         }
       },
@@ -776,7 +798,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
   const handleDeleteMajor = (idx) => {
     const target = editMajors[idx];
     if (!target?.dbId) {
-      showNotification('Jurusan ini bukan data database, jadi tidak bisa dihapus.');
+      showNotification('Jurusan ini bukan data database, jadi tidak bisa dihapus.', 'error');
       return;
     }
     setConfirmState({
@@ -797,8 +819,8 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
           setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
           showNotification('Jurusan berhasil dihapus.');
         } catch (err) {
-          setConfirmState((prev) => ({ ...prev, loading: false }));
-          alert('Gagal menghapus jurusan: ' + err.message);
+          setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
+          showNotification('Gagal menghapus jurusan: ' + err.message, 'error');
         }
       },
     });
@@ -835,7 +857,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
       showNotification('Foto terunggah. Tekan Simpan Data untuk menyimpan.');
     } catch (err) {
       setCreateModal((prev) => (prev ? { ...prev, uploading: false } : prev));
-      alert('Gagal mengunggah foto: ' + err.message);
+      showNotification('Gagal mengunggah foto: ' + err.message, 'error');
     }
   };
 
@@ -847,31 +869,31 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
 
     if (type === 'major') {
       if (!text(form.kode) || !text(form.nama)) {
-        alert('Kode dan nama program keahlian wajib diisi.');
+        showNotification('Kode dan nama program keahlian wajib diisi.', 'warning');
         return;
       }
       const kode = text(form.kode).toUpperCase();
       if (editMajors.some((m) => String(m.code || '').toUpperCase() === kode)) {
-        alert(`Kode jurusan "${kode}" sudah dipakai.`);
+        showNotification(`Kode jurusan "${kode}" sudah dipakai.`, 'warning');
         return;
       }
     }
     if (type === 'eskul') {
       if (!text(form.nama)) {
-        alert('Nama ekstrakurikuler wajib diisi.');
+        showNotification('Nama ekstrakurikuler wajib diisi.', 'warning');
         return;
       }
       if (editEskul.some((item) => String(item.name || '').toLowerCase() === text(form.nama).toLowerCase())) {
-        alert('Nama ekstrakurikuler itu sudah ada.');
+        showNotification('Nama ekstrakurikuler itu sudah ada.', 'warning');
         return;
       }
     }
     if (type === 'facility' && !text(form.judul)) {
-      alert('Nama fasilitas wajib diisi.');
+      showNotification('Nama fasilitas wajib diisi.', 'warning');
       return;
     }
     if (type === 'galeri' && !text(form.judul)) {
-      alert('Judul foto wajib diisi.');
+      showNotification('Judul foto wajib diisi.', 'warning');
       return;
     }
 
@@ -944,7 +966,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
       refresh().catch(() => {});
     } catch (err) {
       setCreateModal((prev) => (prev ? { ...prev, saving: false } : prev));
-      alert('Gagal menambahkan data: ' + err.message);
+      showNotification('Gagal menambahkan data: ' + err.message, 'error');
     }
   };
 
@@ -962,7 +984,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
       );
       showNotification('Foto eskul berhasil diunggah. Tekan Simpan Perubahan untuk menerapkan.');
     } catch (err) {
-      alert('Gagal mengunggah foto eskul: ' + err.message);
+      showNotification('Gagal mengunggah foto eskul: ' + err.message, 'error');
     } finally {
       setUploading('');
     }
@@ -982,7 +1004,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
       );
       showNotification('Foto fasilitas berhasil diunggah. Tekan Simpan Perubahan untuk menerapkan.');
     } catch (err) {
-      alert('Gagal mengunggah foto fasilitas: ' + err.message);
+      showNotification('Gagal mengunggah foto fasilitas: ' + err.message, 'error');
     } finally {
       setUploading('');
     }
@@ -1000,7 +1022,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
       );
       showNotification('Foto jurusan berhasil diunggah. Tekan Simpan Perubahan untuk menerapkan.');
     } catch (err) {
-      alert('Gagal mengunggah foto jurusan: ' + err.message);
+      showNotification('Gagal mengunggah foto jurusan: ' + err.message, 'error');
     } finally {
       setUploading('');
     }
@@ -1009,7 +1031,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
   
   const handleExportPpdbCsv = () => {
     if (ppdbSubmissions.length === 0) {
-      alert('Belum ada data pendaftar.');
+      showNotification('Belum ada data pendaftar untuk diunduh.', 'warning');
       return;
     }
     const headers = ['ID', 'Tanggal', 'Nama Lengkap', 'NISN', 'No WhatsApp', 'Asal Sekolah', 'Jurusan', 'Status'];
@@ -1052,7 +1074,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
           setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
           showNotification('Status pendaftar PPDB diperbarui.');
         } catch (err) {
-          setConfirmState((prev) => ({ ...prev, loading: false }));
+          setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
           showNotification('Gagal mengubah status: ' + err.message);
         }
       },
@@ -1076,7 +1098,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
           setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
           showNotification('Pendaftar PPDB berhasil dihapus.');
         } catch (err) {
-          setConfirmState((prev) => ({ ...prev, loading: false }));
+          setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
           showNotification('Gagal menghapus pendaftar: ' + err.message);
         }
       },
@@ -1100,7 +1122,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
           setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
           showNotification('Pesan masuk berhasil dihapus.');
         } catch (err) {
-          setConfirmState((prev) => ({ ...prev, loading: false }));
+          setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
           showNotification('Gagal menghapus pesan: ' + err.message);
         }
       },
@@ -1114,7 +1136,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
     const target = editEskul[idx];
     if (!target) return;
     if (editEskul.length <= 1) {
-      showNotification('Minimal harus ada 1 kegiatan ekstrakurikuler.');
+      showNotification('Minimal harus ada 1 kegiatan ekstrakurikuler.', 'error');
       return;
     }
     setConfirmState({
@@ -1135,8 +1157,8 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
           setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
           showNotification('Ekstrakurikuler berhasil dihapus.');
         } catch (err) {
-          setConfirmState((prev) => ({ ...prev, loading: false }));
-          alert('Gagal menghapus eskul: ' + err.message);
+          setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
+          showNotification('Gagal menghapus eskul: ' + err.message, 'error');
         }
       },
     });
@@ -1148,7 +1170,7 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
     const target = editFacilities[idx];
     if (!target) return;
     if (editFacilities.length <= 1) {
-      showNotification('Minimal harus ada 1 data fasilitas sekolah.');
+      showNotification('Minimal harus ada 1 data fasilitas sekolah.', 'error');
       return;
     }
     setConfirmState({
@@ -1169,8 +1191,8 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
           setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
           showNotification('Fasilitas berhasil dihapus.');
         } catch (err) {
-          setConfirmState((prev) => ({ ...prev, loading: false }));
-          alert('Gagal menghapus fasilitas: ' + err.message);
+          setConfirmState((prev) => ({ ...prev, open: false, loading: false }));
+          showNotification('Gagal menghapus fasilitas: ' + err.message, 'error');
         }
       },
     });
@@ -1298,11 +1320,40 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
         </div>
 
         
-        {statusNotification && (
-          <div className="cms-toast-notification">
-            <CheckCircle2 size={18} />
-            <span>{statusNotification}</span>
-          </div>
+        {statusNotification && createPortal(
+          <div
+            className={`cms-toast-notification is-${statusNotification.tone}`}
+            role="status"
+            aria-live="polite"
+          >
+            <span className="cms-toast-icon" aria-hidden="true">
+              {statusNotification.tone === 'error'
+                ? <AlertCircle size={18} />
+                : statusNotification.tone === 'warning'
+                  ? <AlertTriangle size={18} />
+                  : <CheckCircle2 size={18} />}
+            </span>
+            <div className="cms-toast-copy">
+              <strong>
+                {statusNotification.tone === 'error'
+                  ? 'Gagal'
+                  : statusNotification.tone === 'warning'
+                    ? 'Perhatian'
+                    : 'Berhasil'}
+              </strong>
+              <span>{statusNotification.message}</span>
+            </div>
+            <button
+              type="button"
+              className="cms-toast-close"
+              onClick={dismissNotification}
+              aria-label="Tutup notifikasi"
+            >
+              <X size={14} />
+            </button>
+            <span className="cms-toast-progress" aria-hidden="true" />
+          </div>,
+          document.body,
         )}
 
         
@@ -3926,6 +3977,24 @@ export default function AdminCMSDashboard({ isOpen, onClose, isFullPage = false,
           </AppModal>
         )}
       </div>
+
+      <AdminBusyOverlay
+        show={Boolean(createModal?.saving || createModal?.uploading || uploading || confirmState.loading)}
+        label={
+          createModal?.saving
+            ? 'Menyimpan data baru'
+            : confirmState.loading
+              ? (confirmState.title || 'Memproses perubahan').replace(/\?+$/, '')
+              : 'Mengunggah gambar'
+        }
+        detail={
+          createModal?.saving
+            ? 'Menambahkan data ke website...'
+            : confirmState.loading
+              ? 'Menerapkan perubahan ke server...'
+              : 'Mengoptimalkan dan mengunggah gambar...'
+        }
+      />
     </div>
   );
 }

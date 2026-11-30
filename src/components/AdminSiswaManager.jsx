@@ -4,6 +4,8 @@ import {
   GraduationCap, UserPlus, Edit3, Trash2, KeyRound, RefreshCw, AlertCircle, X, UserCheck, Search,
 } from 'lucide-react';
 import { apiListAll, apiPost, apiPatch, apiDelete } from '../lib/api';
+import useConfirmDialog from '../hooks/useConfirmDialog';
+import AdminBusyOverlay from './ui/AdminBusyOverlay';
 import Pagination from './ui/Pagination';
 import { TableSkeleton, SkeletonLine } from './ui/Skeleton';
 import './AdminPeopleManager.css';
@@ -35,6 +37,7 @@ export default function AdminSiswaManager({ onNotify }) {
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState('');
   const [page, setPage] = useState(1);
+  const { confirm, confirmDialog } = useConfirmDialog();
 
   const load = useCallback(async () => {
     setError('');
@@ -130,20 +133,23 @@ export default function AdminSiswaManager({ onNotify }) {
     }
   };
 
-  const handleDelete = async (row) => {
+  const handleDelete = (row) => {
     const acc = row.profile_id ? accByProfile[row.profile_id] : null;
-    const pesan = acc
-      ? `Hapus siswa "${row.nama}" (${row.nisn || row.nis}) SEKALIGUS akun LMS ${acc.email}? Riwayat tugas & nilainya mengikuti kebijakan database.`
-      : `Hapus siswa "${row.nama}" (${row.nisn || row.nis}) dari data?`;
-    if (!window.confirm(pesan)) return;
-    setError('');
-    try {
-      await apiDelete(`/admin/students/${row.id}`);
-      onNotify?.('Data siswa berhasil dihapus.');
-      await load();
-    } catch (err) {
-      setError(err.message);
-    }
+    confirm({
+      title: 'Hapus data siswa?',
+      message: acc
+        ? `Siswa "${row.nama}" (${row.nisn || row.nis}) dan akun LMS ${acc.email} akan dihapus. Riwayat tugas dan nilainya mengikuti kebijakan database.`
+        : `Siswa "${row.nama}" (${row.nisn || row.nis}) akan dihapus dari data.`,
+      confirmText: 'Hapus Siswa',
+      tone: 'danger',
+      onConfirm: async () => {
+        setError('');
+        await apiDelete(`/admin/students/${row.id}`);
+        onNotify?.('Data siswa berhasil dihapus.');
+        await load();
+      },
+      onError: (err) => setError(err.message),
+    });
   };
 
   const handleReset = async (e) => {
@@ -498,6 +504,13 @@ export default function AdminSiswaManager({ onNotify }) {
         </div>,
         document.body
       )}
+
+      {confirmDialog}
+      <AdminBusyOverlay
+        show={saving}
+        label={form ? 'Menyimpan data siswa' : 'Memproses permintaan'}
+        detail={form ? 'Memperbarui profil dan akun LMS siswa...' : 'Mengatur ulang kata sandi akun siswa...'}
+      />
     </div>
   );
 }

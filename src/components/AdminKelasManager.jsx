@@ -7,6 +7,7 @@ import {
 import { apiListAll, apiPost, apiPatch, apiDelete } from '../lib/api';
 import useConfirmDialog from '../hooks/useConfirmDialog';
 import AdminBusyOverlay from './ui/AdminBusyOverlay';
+import { AccordionSkeleton } from './ui/Skeleton';
 import { parseStudentFile } from '../lib/studentImport';
 import './AdminPeopleManager.css';
 
@@ -479,7 +480,7 @@ export default function AdminKelasManager({ onNotify }) {
 
       <div className="mt-4">
         {loading ? (
-          <div className="apm-hint">Memuat data kelas…</div>
+          <AccordionSkeleton rows={5} />
         ) : classes.length === 0 ? (
           <div className="apm-hint">
             Belum ada kelas. Klik <strong>Tambah Kelas</strong> untuk membuat rombongan belajar pertama.

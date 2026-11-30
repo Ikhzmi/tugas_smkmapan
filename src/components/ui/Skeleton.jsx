@@ -148,6 +148,33 @@ export function TableSkeleton({
 }
 
 /**
+ * Skeleton untuk daftar akordeon (mis. Kelola Kelas).
+ * Memakai shimmer yang sama dengan TableSkeleton di Kelola Akun.
+ */
+export function AccordionSkeleton({ rows = 5 }) {
+  return (
+    <div className="skeleton-accordion-panel" aria-hidden="true">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="skeleton-accordion-row">
+          <div className="skeleton-accordion-main">
+            <SkeletonCircle size={26} />
+            <div className="skeleton-accordion-copy">
+              <SkeletonLine height={13} width="38%" />
+              <SkeletonLine height={10} width="22%" />
+            </div>
+          </div>
+          <div className="skeleton-accordion-badges">
+            <Skeleton width={76} height={24} borderRadius={999} />
+            <Skeleton width={64} height={24} borderRadius={999} />
+            <Skeleton width={92} height={24} borderRadius={999} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
  * Skeleton ringkas untuk daftar kartu (mis. presensi, rekap, dsb.).
  */
 export function ListSkeleton({ rows = 4, height = 62, className = '' }) {

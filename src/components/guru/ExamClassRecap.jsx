@@ -281,8 +281,8 @@ export default function ExamClassRecap({
     'NISN',
     ...detail.kolom.map((k) => k.judul),
     'Rata-rata',
+    'Selesai',
     'Tuntas',
-    'Dinilai',
   ], [detail.kolom]);
 
   const body = useMemo(() => barisTampil.map((b, i) => [
@@ -291,8 +291,8 @@ export default function ExamClassRecap({
     b.nisn,
     ...b.cells.map((c) => (c.nilai == null ? '' : Math.round(c.nilai * 10) / 10)),
     b.rata == null ? '' : Number(b.rata.toFixed(1)),
-    b.tuntas,
     b.dinilai,
+    b.tuntas,
   ]), [barisTampil]);
 
   const namaFile = (ext) => `rekap-nilai-${(kelasAktif?.nama || 'kelas')
@@ -540,11 +540,15 @@ export default function ExamClassRecap({
           <div className="ecr-stats">
             <span className="ecr-chip is-total"><Users size={12} /> Siswa: <strong>{detail.jumlahSiswa}</strong></span>
             <span className="ecr-chip is-total"><Award size={12} /> Ujian: <strong>{detail.jumlahUjian}</strong></span>
-            <span className="ecr-chip is-ok"><CheckCircle2 size={12} /> Sudah dinilai: <strong>{detail.dinilai}</strong></span>
+            <span className="ecr-chip is-ok" title="Jumlah ujian yang sudah dikumpulkan dan dinilai, termasuk nilai di bawah KKM."><CheckCircle2 size={12} /> Sudah dinilai: <strong>{detail.dinilai}</strong></span>
             <span className="ecr-chip is-warn"><Clock size={12} /> Sedang mengerjakan: <strong>{detail.sedangMengerjakan}</strong></span>
             <span className="ecr-chip is-danger"><UserX size={12} /> Belum mengerjakan: <strong>{detail.belumMengerjakan}</strong></span>
             <span className="ecr-chip is-avg"><TrendingUp size={12} /> Rata-rata kelas: <strong>{fmtRata(detail.rata)}</strong></span>
           </div>
+
+          <p className="ecr-help">
+            Kolom <strong>Selesai</strong> menghitung ujian yang sudah dikumpulkan. Kolom <strong>Tuntas</strong> hanya menghitung nilai yang mencapai KKM {kkm}, jadi ujian dengan nilai di bawah KKM tetap terlihat di kolom Selesai.
+          </p>
 
           {detail.kolom.length === 0 ? (
             <div className="ecr-empty-box">
@@ -577,7 +581,8 @@ export default function ExamClassRecap({
                         </th>
                       ))}
                       <th className="is-num is-avg-col">Rata²</th>
-                      <th className="is-num">Tuntas</th>
+                      <th className="is-num" title="Ujian yang sudah dikumpulkan dan dinilai">Selesai</th>
+                      <th className="is-num" title={`Nilai minimal ${kkm} (KKM)`}>Tuntas</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -599,6 +604,11 @@ export default function ExamClassRecap({
                           <strong>{fmtRata(b.rata)}</strong>
                         </td>
                         <td className="is-num">
+                          <span className={`ecr-pill ${b.dinilai === 0 ? 'is-empty' : 'is-neutral'}`}>
+                            {b.dinilai === 0 ? '—' : `${b.dinilai}/${detail.jumlahUjian}`}
+                          </span>
+                        </td>
+                        <td className="is-num">
                           <span className={`ecr-pill ${b.dinilai === 0 ? 'is-empty' : b.tuntas === detail.jumlahUjian ? 'is-ok' : 'is-warn'}`}>
                             {b.dinilai === 0 ? '—' : `${b.tuntas}/${detail.jumlahUjian}`}
                           </span>
@@ -615,6 +625,7 @@ export default function ExamClassRecap({
                         </td>
                       ))}
                       <td className="is-num is-foot-val">{fmtRata(detail.rata)}</td>
+                      <td className="is-num is-foot-val">{detail.dinilai}</td>
                       <td className="is-num is-foot-val">{detail.tuntasSiswa}</td>
                     </tr>
                   </tfoot>
@@ -638,7 +649,7 @@ export default function ExamClassRecap({
                       </div>
                       <div className="ecr-mcard-avg">
                         <em>{fmtRata(b.rata)}</em>
-                        <span>{b.dinilai === 0 ? 'belum ada nilai' : `${b.dinilai}/${detail.jumlahUjian} dinilai`}</span>
+                        <span>{b.dinilai === 0 ? 'belum ada nilai' : `${b.dinilai}/${detail.jumlahUjian} selesai • ${b.tuntas}/${detail.jumlahUjian} tuntas`}</span>
                       </div>
                     </header>
                     <ul className="ecr-mcard-list">

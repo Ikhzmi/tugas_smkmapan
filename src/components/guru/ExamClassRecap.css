@@ -335,6 +335,16 @@
 }
 
 .ecr-stats .is-total { background: #f1f5f9; color: #334155; border-color: #e2e8f0; }
+
+.ecr-help {
+  display: block;
+  margin: 8px 0 0;
+  font-size: 0.74rem;
+  line-height: 1.55;
+  color: var(--text-faint, #64748b);
+}
+
+.ecr-help strong { color: var(--text-soft, #475569); }
 .ecr-stats .is-ok { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
 .ecr-stats .is-warn { background: #fffbeb; color: #b45309; border-color: #fde68a; }
 .ecr-stats .is-danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
@@ -346,9 +356,12 @@ html.dark .ecr-stats .is-ok { background: rgba(16, 185, 129, 0.14); color: #6ee7
 html.dark .ecr-stats .is-warn { background: rgba(245, 158, 11, 0.14); color: #fcd34d; border-color: rgba(245, 158, 11, 0.36); }
 html.dark .ecr-stats .is-danger { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border-color: rgba(239, 68, 68, 0.36); }
 html.dark .ecr-stats .is-avg { background: rgba(255, 255, 255, 0.08); color: #cbd5e1; border-color: rgba(255, 255, 255, 0.16); }
+html.dark .ecr-help { color: #94a3b8; }
+html.dark .ecr-help strong { color: #cbd5e1; }
 html.dark .ecr-table td.is-pass { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; }
 html.dark .ecr-table td.is-fail { background: rgba(239, 68, 68, 0.14); color: #fca5a5; }
 html.dark .ecr-table td.is-running { background: rgba(245, 158, 11, 0.14); color: #fcd34d; }
+html.dark .ecr-pill.is-neutral { background: rgba(255, 255, 255, 0.06); color: #cbd5e1; border-color: rgba(255, 255, 255, 0.14); }
 html.dark .ecr-mcard-list li.is-pass .ecr-m-val { color: #6ee7b7; }
 html.dark .ecr-mcard-list li.is-fail .ecr-m-val { color: #fca5a5; }
 html.dark .ecr-mcard-list li.is-running .ecr-m-val { color: #fcd34d; }
@@ -535,6 +548,7 @@ html.dark .ecr-table tbody td.is-name-col { background: rgba(255, 255, 255, 0.04
 }
 
 .ecr-pill.is-ok { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.ecr-pill.is-neutral { background: #f8fafc; color: #475569; border-color: #e2e8f0; }
 .ecr-pill.is-warn { background: #fffbeb; color: #b45309; border-color: #fde68a; }
 .ecr-pill.is-empty { background: #f1f5f9; color: #94a3b8; border-color: #e2e8f0; }
 

@@ -6,6 +6,7 @@ import {
 import { apiListAll, apiPost, apiPatch, apiDelete } from '../lib/api';
 import useConfirmDialog from '../hooks/useConfirmDialog';
 import AdminBusyOverlay from './ui/AdminBusyOverlay';
+import { TableSkeleton } from './ui/Skeleton';
 import './AdminPeopleManager.css';
 
 const HARI_LIST = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
@@ -271,6 +272,11 @@ export default function AdminJadwalManager({ onNotify }) {
         </div>
       )}
 
+      {loading ? (
+        <div className="mt-4">
+          <TableSkeleton rows={6} template="90px 130px 1fr 1.5fr 1.3fr 140px" withToolbar={false} />
+        </div>
+      ) : (
       <div className="cms-table-wrapper mt-3">
         <table className="cms-data-table">
           <thead>
@@ -284,9 +290,7 @@ export default function AdminJadwalManager({ onNotify }) {
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              <tr><td colSpan="6" className="apm-loading-row">Memuat jadwal roster…</td></tr>
-            ) : filtered.length === 0 ? (
+            {filtered.length === 0 ? (
               <tr>
                 <td colSpan="6" className="text-center py-4">
                   {rows.length === 0
@@ -348,6 +352,7 @@ export default function AdminJadwalManager({ onNotify }) {
           </tbody>
         </table>
       </div>
+      )}
 
       {form && createPortal(
         <div className="apm-modal-overlay" onClick={() => setForm(null)}>

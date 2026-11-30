@@ -6,6 +6,7 @@ import {
 import { apiListAll, apiPost, apiPatch, apiDelete } from '../lib/api';
 import useConfirmDialog from '../hooks/useConfirmDialog';
 import AdminBusyOverlay from './ui/AdminBusyOverlay';
+import { TableSkeleton } from './ui/Skeleton';
 import './AdminPeopleManager.css';
 
 const ROMAN_TINGKAT = { 10: 'X', 11: 'XI', 12: 'XII' };
@@ -223,6 +224,11 @@ export default function AdminMapelManager({ onNotify }) {
         />
       </div>
 
+      {loading ? (
+        <div className="mt-4">
+          <TableSkeleton rows={6} template="80px 1.5fr 1.1fr 1.3fr 140px" withToolbar={false} />
+        </div>
+      ) : (
       <div className="cms-table-wrapper mt-3">
         <table className="cms-data-table">
           <thead>
@@ -235,9 +241,7 @@ export default function AdminMapelManager({ onNotify }) {
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              <tr><td colSpan="5" className="apm-loading-row">Memuat mata pelajaran…</td></tr>
-            ) : filtered.length === 0 ? (
+            {filtered.length === 0 ? (
               <tr>
                 <td colSpan="5" className="text-center py-4">
                   {rows.length === 0
@@ -306,6 +310,7 @@ export default function AdminMapelManager({ onNotify }) {
           </tbody>
         </table>
       </div>
+      )}
 
       {form && createPortal(
         <div className="apm-modal-overlay" onClick={() => setForm(null)}>

@@ -120,7 +120,8 @@ html.dark .vibe-skeleton-glass {
 .skeleton-dashboard-card,
 .skeleton-hero-panel,
 .skeleton-footer-panel,
-.skeleton-table-panel {
+.skeleton-table-panel,
+.skeleton-accordion-panel {
   border-radius: 16px;
   background: var(--card-bg, rgba(255, 255, 255, 0.5));
   border: 1px solid var(--card-border, rgba(148, 163, 184, 0.28));
@@ -132,7 +133,8 @@ html.dark .vibe-skeleton-glass {
 html.dark .skeleton-dashboard-card,
 html.dark .skeleton-hero-panel,
 html.dark .skeleton-footer-panel,
-html.dark .skeleton-table-panel {
+html.dark .skeleton-table-panel,
+html.dark .skeleton-accordion-panel {
   background: rgba(255, 255, 255, 0.045);
   border-color: rgba(255, 255, 255, 0.12);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
@@ -220,6 +222,73 @@ html.dark .skeleton-table-row {
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+
+/* ===== Accordion skeleton (Kelola Kelas) ===== */
+.skeleton-accordion-panel {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeleton-accordion-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--card-border, rgba(148, 163, 184, 0.22));
+  border-radius: 14px;
+  background: var(--card-bg, rgba(255, 255, 255, 0.44));
+}
+
+.skeleton-accordion-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.skeleton-accordion-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+}
+
+.skeleton-accordion-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+html.dark .skeleton-accordion-row {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+@media (max-width: 720px) {
+  .skeleton-accordion-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .skeleton-accordion-main {
+    width: 100%;
+    flex: none;
+  }
+
+  .skeleton-accordion-badges {
+    width: 100%;
+    justify-content: flex-start;
+    padding-left: 38px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

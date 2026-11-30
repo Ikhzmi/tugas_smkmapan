@@ -331,7 +331,7 @@ export default function ExamClassRecap({
         [`Rekap Nilai CBT — ${kelasAktif?.nama || 'Kelas'}`],
         ['SMK Muhammadiyah 8 Medan'],
         [`KKM: ${kkm}`, `Jumlah siswa: ${detail.jumlahSiswa}`, `Jumlah ujian: ${detail.jumlahUjian}`],
-        [`Rata-rata kelas: ${fmtRata(detail.rata)}`, `Sudah dinilai: ${detail.dinilai}`, `Belum mengerjakan: ${detail.belumMengerjakan}`],
+        [`Rata-rata kelas: ${fmtRata(detail.rata)}`, `Selesai: ${detail.dinilai}`, `Belum mengerjakan: ${detail.belumMengerjakan}`],
         [],
         ['Ujian', 'Mata Pelajaran', 'Peserta', 'Rata-rata', 'Tertinggi', 'Terendah', 'Tuntas'],
         ...detail.kolom.map((k) => [
@@ -540,7 +540,7 @@ export default function ExamClassRecap({
           <div className="ecr-stats">
             <span className="ecr-chip is-total"><Users size={12} /> Siswa: <strong>{detail.jumlahSiswa}</strong></span>
             <span className="ecr-chip is-total"><Award size={12} /> Ujian: <strong>{detail.jumlahUjian}</strong></span>
-            <span className="ecr-chip is-ok" title="Jumlah ujian yang sudah dikumpulkan dan dinilai, termasuk nilai di bawah KKM."><CheckCircle2 size={12} /> Sudah dinilai: <strong>{detail.dinilai}</strong></span>
+            <span className="ecr-chip is-ok" title="Jumlah ujian yang sudah dikumpulkan dan dinilai, termasuk nilai di bawah KKM."><CheckCircle2 size={12} /> Selesai: <strong>{detail.dinilai}</strong></span>
             <span className="ecr-chip is-warn"><Clock size={12} /> Sedang mengerjakan: <strong>{detail.sedangMengerjakan}</strong></span>
             <span className="ecr-chip is-danger"><UserX size={12} /> Belum mengerjakan: <strong>{detail.belumMengerjakan}</strong></span>
             <span className="ecr-chip is-avg"><TrendingUp size={12} /> Rata-rata kelas: <strong>{fmtRata(detail.rata)}</strong></span>

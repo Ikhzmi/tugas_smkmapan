@@ -329,7 +329,11 @@ class LmsController extends Controller
             return ApiResponse::error('Profil siswa belum tersedia.', [], 403, 'SISWA_PROFILE_NOT_FOUND');
         }
 
-        $query = Material::query()->with('subject')->where('class_id', $student->class_id)->where('is_published', true)->latest();
+        $query = Material::query()->with(['schoolClass', 'subject'])
+            ->where('class_id', $student->class_id)
+            ->where('is_published', true)
+            ->where(fn ($scope) => $scope->whereNull('tanggal_tampil')->orWhere('tanggal_tampil', '<=', now()))
+            ->latest();
 
         return ApiResponse::paginated($query->paginate(min(max($request->integer('per_page', 20), 1), 100)));
     }
@@ -342,7 +346,12 @@ class LmsController extends Controller
             abort(404);
         }
 
-        return ApiResponse::success($material->load('subject'), 'Materi ditemukan.');
+        // Materi terjadwal belum boleh diakses lewat URL langsung sebelum tanggal tampil.
+        if ($material->tanggal_tampil !== null && $material->tanggal_tampil->isFuture()) {
+            abort(404);
+        }
+
+        return ApiResponse::success($material->load(['schoolClass', 'subject']), 'Materi ditemukan.');
     }
 
     public function studentAssignments(Request $request): JsonResponse
@@ -485,12 +494,17 @@ class LmsController extends Controller
 
         return ApiResponse::success([
             'assignments' => $student->submissions()->with('assignment')->whereNotNull('nilai')->latest('dinilai_at')->get(),
-            'exams' => Attempt::query()->with('exam')->where('student_id', $student->getKey())->where('status', 'selesai')->latest('dikumpulkan_at')->get()->map(fn (Attempt $attempt): array => [
+            'exams' => Attempt::query()->with(['exam', 'grade'])->where('student_id', $student->getKey())->where('status', 'selesai')->latest('dikumpulkan_at')->get()->map(fn (Attempt $attempt): array => [
                 'attempt_id' => $attempt->getKey(),
                 'exam_id' => $attempt->exam_id,
                 'exam_title' => $attempt->exam?->judul,
                 'score' => $attempt->nilai_akhir,
                 'submitted_at' => $attempt->dikumpulkan_at?->toISOString(),
+                'kkm' => $attempt->grade?->kkm ?? $attempt->exam?->kkm,
+                'jawaban_benar' => $attempt->grade?->jawaban_benar,
+                'jawaban_salah' => $attempt->grade?->jawaban_salah,
+                'lulus' => $attempt->grade?->lulus,
+                'esai_pending' => $attempt->grade?->esai_pending ?? false,
             ]),
         ]);
     }
@@ -566,6 +580,7 @@ class LmsController extends Controller
             'subject_id' => ['nullable', 'uuid', 'exists:subjects,id'],
             'class_id' => ['nullable', 'uuid', 'exists:classes,id'],
             'is_published' => ['sometimes', 'boolean'],
+            'tanggal_tampil' => ['nullable', 'date'],
             'file_url' => ['nullable', 'url', 'max:2048'],
             'file' => ['nullable', 'file', 'mimes:pdf', 'max:25600'],
         ];

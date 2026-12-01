@@ -7,12 +7,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['teacher_id', 'subject_id', 'judul', 'deskripsi', 'durasi_menit', 'waktu_mulai', 'waktu_selesai', 'is_active', 'is_approved', 'butuh_kode', 'admin_override', 'acak_soal'])]
+#[Fillable(['teacher_id', 'subject_id', 'judul', 'deskripsi', 'durasi_menit', 'waktu_mulai', 'waktu_selesai', 'is_active', 'is_approved', 'butuh_kode', 'admin_override', 'acak_soal', 'kkm'])]
 class Exam extends DomainModel
 {
     protected function casts(): array
     {
-        return ['waktu_mulai' => 'datetime', 'waktu_selesai' => 'datetime', 'is_active' => 'boolean', 'is_approved' => 'boolean', 'butuh_kode' => 'boolean', 'admin_override' => 'boolean', 'acak_soal' => 'boolean'];
+        return ['waktu_mulai' => 'datetime', 'waktu_selesai' => 'datetime', 'is_active' => 'boolean', 'is_approved' => 'boolean', 'butuh_kode' => 'boolean', 'admin_override' => 'boolean', 'acak_soal' => 'boolean', 'kkm' => 'integer'];
     }
 
     public function teacher(): BelongsTo

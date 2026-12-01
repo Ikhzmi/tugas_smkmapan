@@ -8,6 +8,7 @@ use App\Models\Exam;
 use App\Models\ExamCode;
 use App\Models\ExamEvent;
 use App\Models\ExamUnlock;
+use App\Models\Grade;
 use App\Models\Question;
 use App\Models\Student;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +63,7 @@ class ExamService
     /** @return array<string,mixed> */
     public function payload(Attempt $attempt): array
     {
-        $attempt->loadMissing(['exam', 'answers']);
+        $attempt->loadMissing(['exam', 'answers', 'grade']);
         $ids = $attempt->question_order ?: $attempt->exam->questions()->pluck('id')->all();
         $questions = Question::query()->whereIn('id', $ids)->get()->keyBy('id');
         $answers = $attempt->answers->mapWithKeys(fn (Answer $answer): array => [$answer->question_id => $answer->jawaban])->all();
@@ -75,6 +76,13 @@ class ExamService
             'dikumpulkan_at' => $attempt->dikumpulkan_at?->toISOString(),
             'nilai_akhir' => $attempt->status === 'berjalan' ? null : $attempt->nilai_akhir,
             'warnings' => $attempt->warnings,
+            'alasan_berhenti' => $attempt->alasan_berhenti,
+            'dihentikan_at' => $attempt->dihentikan_at?->toISOString(),
+            'kkm' => $attempt->grade?->kkm ?? $attempt->exam?->kkm,
+            'jawaban_benar' => $attempt->grade?->jawaban_benar,
+            'jawaban_salah' => $attempt->grade?->jawaban_salah,
+            'lulus' => $attempt->grade?->lulus,
+            'esai_pending' => $attempt->grade?->esai_pending ?? false,
             'questions' => array_values(array_filter(array_map(function (string $id) use ($questions): ?array {
                 $question = $questions->get($id);
                 if (! $question) {
@@ -126,18 +134,44 @@ class ExamService
             return ['status' => 409, 'message' => 'Attempt sudah tidak aktif.', 'code' => 'ATTEMPT_CLOSED', 'data' => $this->payload($attempt)];
         }
 
+        $attempt->loadMissing('exam');
         $questions = Question::query()->whereIn('id', $attempt->question_order ?: [])->get()->keyBy('id');
         $answers = $attempt->answers()->get()->keyBy('question_id');
-        $total = (float) $questions->sum('bobot');
-        $correct = $questions->sum(function (Question $question) use ($answers): float {
+
+        // Essay tidak dinilai otomatis: skor langsung dihitung dari soal PG saja.
+        $pgQuestions = $questions->filter(fn (Question $question): bool => $question->tipe !== 'essay');
+        $essayPending = $questions->contains(fn (Question $question): bool => $question->tipe === 'essay');
+        $total = (float) $pgQuestions->sum('bobot');
+        $correctWeight = 0.0;
+        $correctCount = 0;
+        foreach ($pgQuestions as $question) {
             $answer = $answers->get($question->getKey());
+            if ($answer && strtoupper(trim((string) $answer->jawaban)) === strtoupper((string) $question->kunci_jawaban)) {
+                $correctWeight += (float) $question->bobot;
+                $correctCount++;
+            }
+        }
+        $score = $total > 0 ? round(($correctWeight / $total) * 100, 2) : null;
+        $wrongCount = max(0, $pgQuestions->count() - $correctCount);
+        $kkm = $attempt->exam?->kkm;
+        $passed = ($kkm !== null && $score !== null) ? $score >= $kkm : null;
 
-            return $answer && strtoupper(trim((string) $answer->jawaban)) === strtoupper((string) $question->kunci_jawaban) ? (float) $question->bobot : 0;
-        });
-        $score = $total > 0 ? round(($correct / $total) * 100, 2) : 0;
-
-        DB::transaction(function () use ($attempt, $score): void {
+        DB::transaction(function () use ($attempt, $score, $correctCount, $wrongCount, $kkm, $passed, $essayPending): void {
             $attempt->update(['status' => 'selesai', 'nilai_akhir' => $score, 'dikumpulkan_at' => now()]);
+            Grade::query()->updateOrCreate(
+                ['attempt_id' => $attempt->getKey()],
+                [
+                    'exam_id' => $attempt->exam_id,
+                    'student_id' => $attempt->student_id,
+                    'nilai' => $score,
+                    'jawaban_benar' => $correctCount,
+                    'jawaban_salah' => $wrongCount,
+                    'kkm' => $kkm,
+                    'lulus' => $passed,
+                    'esai_pending' => $essayPending,
+                    'dinilai_at' => now(),
+                ],
+            );
             $this->event($attempt, 'submitted', 'Attempt dikumpulkan.');
         });
 

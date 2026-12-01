@@ -1492,6 +1492,19 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /guru/classes/{schoolClass}/students:
+    get:
+      tags: [Guru]
+      x-required-role: guru
+      operationId: teacherClassStudents
+      parameters:
+        - {$ref: '#/components/parameters/SchoolClassId'}
+      responses:
+        '200': {$ref: '#/components/responses/List'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
   /guru/exams:
     get:
       tags: [Guru]
@@ -1723,6 +1736,24 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+
+  /guru/attendance/bulk:
+    post:
+      tags: [Guru]
+      x-required-role: guru
+      operationId: bulkTeacherAttendance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttendanceBulkRequest'
+      responses:
+        '200': {$ref: '#/components/responses/Success'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/ValidationError'}
 
   /guru/attendance/{attendance}:
@@ -2666,6 +2697,11 @@ components:
         subject_id: {$ref: '#/components/schemas/Uuid'}
         class_id: {$ref: '#/components/schemas/Uuid'}
         is_published: {type: boolean}
+        tanggal_tampil:
+          type: string
+          format: date-time
+          nullable: true
+          description: Waktu materi mulai terlihat oleh siswa. Kosong berarti langsung tampil.
         file_url: {type: string, format: uri, maxLength: 2048, nullable: true}
         file:
           type: string
@@ -2736,6 +2772,12 @@ components:
         butuh_kode: {type: boolean}
         admin_override: {type: boolean}
         acak_soal: {type: boolean}
+        kkm:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+          description: Nilai minimum kelulusan; bila diisi, hasil ujian menampilkan status lulus/belum lulus.
     QuestionRequest:
       type: object
       required: [tipe, pertanyaan, bobot]
@@ -2774,6 +2816,24 @@ components:
         jam_masuk: {type: string, pattern: '^\\d{2}:\\d{2}$', nullable: true}
         status: {type: string, enum: [hadir, terlambat, izin, sakit, alpa]}
         catatan: {type: string, maxLength: 1000, nullable: true}
+    AttendanceBulkRequest:
+      type: object
+      required: [schedule_id, tanggal, entries]
+      properties:
+        schedule_id: {$ref: '#/components/schemas/Uuid'}
+        tanggal: {type: string, format: date}
+        entries:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            required: [student_id, status]
+            properties:
+              student_id: {$ref: '#/components/schemas/Uuid'}
+              status: {type: string, enum: [hadir, terlambat, izin, sakit, alpa]}
+              jam_masuk: {type: string, pattern: '^\\d{2}:\\d{2}$', nullable: true}
+              catatan: {type: string, maxLength: 1000, nullable: true}
     StudentAttendanceRequest:
       type: object
       required: [schedule_id, tanggal, status]

@@ -107,7 +107,7 @@ class ExamController extends Controller
     {
         $this->ensureTeacherOwns($request, $exam);
 
-        return ApiResponse::paginated($exam->attempts()->with('student')->latest('dimulai_at')->paginate(min(max($request->integer('per_page', 50), 1), 100)));
+        return ApiResponse::paginated($exam->attempts()->with(['student', 'grade'])->latest('dimulai_at')->paginate(min(max($request->integer('per_page', 50), 1), 100)));
     }
 
     public function recap(Request $request, Exam $exam): JsonResponse
@@ -125,7 +125,7 @@ class ExamController extends Controller
             ->selectRaw('COUNT(*) as aggregate, AVG(nilai_akhir) as average_score')
             ->first();
         $students = (clone $completed)
-            ->with('student')
+            ->with(['student', 'grade'])
             ->latest('dikumpulkan_at')
             ->get()
             ->map(fn (Attempt $attempt): array => [
@@ -134,6 +134,11 @@ class ExamController extends Controller
                 'student_name' => $attempt->student?->nama,
                 'score' => $attempt->nilai_akhir,
                 'submitted_at' => $attempt->dikumpulkan_at?->toISOString(),
+                'kkm' => $attempt->grade?->kkm ?? $exam->kkm,
+                'jawaban_benar' => $attempt->grade?->jawaban_benar,
+                'jawaban_salah' => $attempt->grade?->jawaban_salah,
+                'lulus' => $attempt->grade?->lulus,
+                'esai_pending' => $attempt->grade?->esai_pending ?? false,
             ])
             ->values();
 
@@ -184,7 +189,7 @@ class ExamController extends Controller
             return ApiResponse::error('Profil siswa belum tersedia.', [], 403, 'SISWA_PROFILE_NOT_FOUND');
         }
 
-        $exams = Exam::query()->withCount('questions')->where('is_active', true)->with(['subject', 'attempts' => fn (Relation $relation): Relation => $relation->where('student_id', $student->getKey())])->latest()->paginate(min(max($request->integer('per_page', 20), 1), 100));
+        $exams = Exam::query()->withCount('questions')->where('is_active', true)->with(['subject', 'attempts' => fn (Relation $relation): Relation => $relation->with('grade')->where('student_id', $student->getKey())])->latest()->paginate(min(max($request->integer('per_page', 20), 1), 100));
 
         return ApiResponse::paginated($exams);
     }
@@ -303,6 +308,7 @@ class ExamController extends Controller
             'butuh_kode' => ['sometimes', 'boolean'],
             'admin_override' => ['sometimes', 'boolean'],
             'acak_soal' => ['sometimes', 'boolean'],
+            'kkm' => ['nullable', 'integer', 'between:0,100'],
         ];
     }
 }

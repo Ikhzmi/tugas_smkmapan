@@ -103,3 +103,64 @@ test('teacher can read an exam recap and reset a student attempt', function () {
     $this->postJson('/api/v1/guru/attempts/'.$attemptId.'/reset')->assertOk();
     $this->getJson('/api/v1/guru/exams/'.$exam->getKey().'/recap')->assertOk()->assertJsonPath('data.total_attempts', 0);
 });
+
+test('multiple choice answers are graded immediately and saved to the gradebook', function () {
+    $teacherUser = User::factory()->create(['role' => 'guru']);
+    $teacher = Teacher::query()->create(['user_id' => $teacherUser->getKey(), 'nama' => 'Guru Nilai']);
+    $studentUser = User::factory()->create(['role' => 'siswa']);
+    Student::query()->create(['user_id' => $studentUser->getKey(), 'nisn' => '8000000003', 'nama' => 'Siswa Nilai']);
+    $exam = Exam::query()->create([
+        'teacher_id' => $teacher->getKey(),
+        'judul' => 'Ujian Nilai Otomatis',
+        'durasi_menit' => 60,
+        'is_active' => true,
+        'acak_soal' => false,
+        'kkm' => 75,
+    ]);
+    $benar = Question::query()->create([
+        'exam_id' => $exam->getKey(), 'tipe' => 'pg', 'pertanyaan' => 'Soal benar',
+        'opsi' => ['A' => 'Benar', 'B' => 'Salah'], 'kunci_jawaban' => 'A', 'bobot' => 1,
+    ]);
+    $salah = Question::query()->create([
+        'exam_id' => $exam->getKey(), 'tipe' => 'pg', 'pertanyaan' => 'Soal salah',
+        'opsi' => ['A' => 'Benar', 'B' => 'Salah'], 'kunci_jawaban' => 'A', 'bobot' => 1,
+    ]);
+    Question::query()->create([
+        'exam_id' => $exam->getKey(), 'tipe' => 'essay', 'pertanyaan' => 'Jelaskan.',
+        'opsi' => [], 'kunci_jawaban' => null, 'bobot' => 2,
+    ]);
+
+    Sanctum::actingAs($studentUser);
+    $start = $this->postJson('/api/v1/siswa/exams/'.$exam->getKey().'/attempts')->assertCreated();
+    $attemptId = $start->json('data.id');
+
+    $this->putJson('/api/v1/siswa/attempts/'.$attemptId.'/answers/'.$benar->getKey(), ['jawaban' => 'A'])->assertOk();
+    $this->putJson('/api/v1/siswa/attempts/'.$attemptId.'/answers/'.$salah->getKey(), ['jawaban' => 'B'])->assertOk();
+
+    $this->postJson('/api/v1/siswa/attempts/'.$attemptId.'/submit')
+        ->assertOk()
+        ->assertJsonPath('data.status', 'selesai')
+        ->assertJsonPath('data.nilai_akhir', '50.00')
+        ->assertJsonPath('data.jawaban_benar', 1)
+        ->assertJsonPath('data.jawaban_salah', 1)
+        ->assertJsonPath('data.kkm', 75)
+        ->assertJsonPath('data.lulus', false)
+        ->assertJsonPath('data.esai_pending', true);
+
+    $this->assertDatabaseHas('grades', [
+        'attempt_id' => $attemptId,
+        'exam_id' => $exam->getKey(),
+        'student_id' => Student::query()->where('user_id', $studentUser->getKey())->value('id'),
+        'jawaban_benar' => 1,
+        'jawaban_salah' => 1,
+        'kkm' => 75,
+        'lulus' => false,
+        'esai_pending' => true,
+    ]);
+
+    $this->getJson('/api/v1/siswa/grades')
+        ->assertOk()
+        ->assertJsonPath('data.exams.0.score', '50.00')
+        ->assertJsonPath('data.exams.0.jawaban_benar', 1)
+        ->assertJsonPath('data.exams.0.lulus', false);
+});

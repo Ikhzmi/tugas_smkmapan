@@ -86,3 +86,35 @@ test('teacher submission download returns a temporary signed URL', function () {
         ->assertJsonPath('data.url', fn ($value): bool => str_contains($value, 'signature='));
     $this->get($download->json('data.url'))->assertOk();
 });
+
+test('scheduled material is hidden from students until its release time', function () {
+    $teacherUser = User::factory()->create(['role' => 'guru']);
+    $teacher = Teacher::query()->create(['user_id' => $teacherUser->getKey(), 'nama' => 'Guru Jadwal']);
+    $class = SchoolClass::query()->create(['nama' => 'XI Jadwal', 'tingkat' => 11, 'tahun_ajaran' => '2026/2027']);
+    $subject = Subject::query()->create(['kode' => 'JDW', 'nama' => 'Jadwal']);
+    $studentUser = User::factory()->create(['role' => 'siswa']);
+    Student::query()->create(['user_id' => $studentUser->getKey(), 'nisn' => '9000000003', 'nama' => 'Siswa Jadwal', 'class_id' => $class->getKey()]);
+
+    Sanctum::actingAs($teacherUser);
+    $materialId = $this->postJson('/api/v1/guru/materials', [
+        'judul' => 'Materi Terjadwal',
+        'tipe' => 'teks',
+        'deskripsi' => 'Belum boleh dibaca.',
+        'class_id' => $class->getKey(),
+        'subject_id' => $subject->getKey(),
+        'is_published' => true,
+        'tanggal_tampil' => now()->addDay()->toISOString(),
+    ])->assertCreated()->assertJsonPath('data.judul', 'Materi Terjadwal')->json('data.id');
+
+    Sanctum::actingAs($studentUser);
+    $this->getJson('/api/v1/siswa/materials')->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson('/api/v1/siswa/materials/'.$materialId)->assertNotFound();
+
+    $this->travel(2)->days();
+
+    $this->getJson('/api/v1/siswa/materials')->assertOk()->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.school_class.nama', 'XI Jadwal');
+    $this->getJson('/api/v1/siswa/materials/'.$materialId)->assertOk()
+        ->assertJsonPath('data.judul', 'Materi Terjadwal')
+        ->assertJsonPath('data.school_class.nama', 'XI Jadwal');
+});

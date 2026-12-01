@@ -36,6 +36,7 @@ test('student can complete an exam without receiving the answer key', function (
     Sanctum::actingAs($studentUser);
     $start = $this->postJson('/api/v1/siswa/exams/'.$exam->getKey().'/attempts');
     $start->assertCreated()->assertJsonMissingPath('data.questions.0.kunci_jawaban');
+    $this->assertStringContainsString('"answers":{}', $start->getContent());
     $attemptId = $start->json('data.id');
     $questionId = $start->json('data.questions.0.id');
 

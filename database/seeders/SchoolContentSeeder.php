@@ -387,7 +387,7 @@ class SchoolContentSeeder extends Seeder
         'Jaka Mulia Ramadhan, ST' => 'pak jaka.png',
         'Nana Sholehayati Pohan, S.Pd' => 'mis nana.png',
         'Nur Imayanti, S.Pd' => 'mis nuri.png',
-        "Andi Syahputra, M.Kom.I" => 'pak andi.png',
+        'Andi Syahputra, M.Kom.I' => 'pak andi.png',
         'Deni Ramanda Kasbi, S.Pd' => 'pak deni.png',
         'Azandi Pratama, S.Pd' => 'pak azandi.png',
         'Indah Mustika, S.Pd' => 'bu indah.png',
@@ -546,7 +546,13 @@ class SchoolContentSeeder extends Seeder
     {
         // Guru placeholder dari seeder lama ("Guru 1", "Guru 2", ...).
         // Operator `~` = regex Postgres (DB memakai Supabase/PostgreSQL).
-        Teacher::query()->whereRaw("nama ~ '^Guru [0-9]+$'")->delete();
+        $placeholderIds = Teacher::query()
+            ->where('nama', 'like', 'Guru %')
+            ->get()
+            ->filter(fn (Teacher $teacher): bool => preg_match('/^Guru [0-9]+$/', (string) $teacher->nama) === 1)
+            ->modelKeys();
+
+        Teacher::query()->whereKey($placeholderIds)->delete();
 
         Facility::query()->where('judul', 'Laboratorium Komputer')->delete();
         Gallery::query()->where('judul', 'Kegiatan Sekolah')->delete();

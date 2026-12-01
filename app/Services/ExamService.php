@@ -98,7 +98,9 @@ class ExamService
                     'gambar_url' => $question->gambar_url,
                 ];
             }, $ids))),
-            'answers' => $answers,
+            // Selalu objek JSON: attempt baru tanpa jawaban tidak boleh
+            // berubah menjadi [] yang membingungkan klien mobile.
+            'answers' => (object) $answers,
         ];
     }
 

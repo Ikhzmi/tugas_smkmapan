@@ -20,7 +20,7 @@ class ExamService
     {
         $now = now();
 
-        if (! $exam->is_active || $exam->questions()->doesntExist()) {
+        if (! $exam->is_active || ! $exam->is_approved || $exam->questions()->doesntExist()) {
             return ['status' => 422, 'message' => 'Ujian belum tersedia.', 'code' => 'EXAM_NOT_AVAILABLE'];
         }
 
@@ -47,15 +47,33 @@ class ExamService
             shuffle($order);
         }
 
-        $attempt = DB::transaction(function () use ($exam, $student, $order, $now): Attempt {
-            return Attempt::query()->create([
-                'exam_id' => $exam->getKey(),
-                'student_id' => $student->getKey(),
-                'status' => 'berjalan',
-                'dimulai_at' => $now,
-                'question_order' => $order,
-            ]);
-        });
+        try {
+            $attempt = DB::transaction(function () use ($exam, $student, $order, $now): Attempt {
+                return Attempt::query()->create([
+                    'exam_id' => $exam->getKey(),
+                    'student_id' => $student->getKey(),
+                    'status' => 'berjalan',
+                    'dimulai_at' => $now,
+                    'question_order' => $order,
+                ]);
+            });
+        } catch (\Illuminate\Database\QueryException $exception) {
+            // Dua permintaan mulai hampir bersamaan: indeks unik parsial
+            // menolak attempt kedua. Kembalikan attempt yang sudah berjalan
+            // alih-alih membocorkan error 500 ke aplikasi.
+            $active = Attempt::query()
+                ->where('exam_id', $exam->getKey())
+                ->where('student_id', $student->getKey())
+                ->where('status', 'berjalan')
+                ->latest('dimulai_at')
+                ->first();
+
+            if ($active) {
+                return ['status' => 409, 'message' => 'Ujian sedang berjalan.', 'code' => 'ATTEMPT_ACTIVE', 'data' => $this->payload($active)];
+            }
+
+            throw $exception;
+        }
 
         return ['status' => 201, 'message' => 'Ujian dimulai.', 'data' => $this->payload($attempt)];
     }
@@ -83,6 +101,8 @@ class ExamService
             'jawaban_salah' => $attempt->grade?->jawaban_salah,
             'lulus' => $attempt->grade?->lulus,
             'esai_pending' => $attempt->grade?->esai_pending ?? false,
+            'nilai_esai' => $attempt->grade?->nilai_esai,
+            'catatan_esai' => $attempt->grade?->catatan_esai,
             'questions' => array_values(array_filter(array_map(function (string $id) use ($questions): ?array {
                 $question = $questions->get($id);
                 if (! $question) {
@@ -148,7 +168,10 @@ class ExamService
         $correctCount = 0;
         foreach ($pgQuestions as $question) {
             $answer = $answers->get($question->getKey());
-            if ($answer && strtoupper(trim((string) $answer->jawaban)) === strtoupper((string) $question->kunci_jawaban)) {
+            $key = trim((string) $question->kunci_jawaban);
+            // Soal PG tanpa kunci tidak boleh dianggap benar hanya karena
+            // jawaban siswa juga kosong.
+            if ($answer && $key !== '' && strtoupper(trim((string) $answer->jawaban)) === strtoupper($key)) {
                 $correctWeight += (float) $question->bobot;
                 $correctCount++;
             }
@@ -178,6 +201,71 @@ class ExamService
         });
 
         return ['status' => 200, 'message' => 'Ujian berhasil dikumpulkan.', 'data' => $this->payload($attempt->fresh())];
+    }
+
+    /**
+     * Koreksi soal esai oleh guru. Nilai akhir dihitung ulang dari persentase
+     * jawaban PG ditambah kontribusi nilai esai (rata-rata nilai esai x bobot
+     * esai / total bobot seluruh soal), lalu dibandingkan dengan KKM.
+     *
+     * @return array{status:int,message:string,code?:string,data?:mixed}
+     */
+    public function gradeEssay(Attempt $attempt, ?float $essayScore, ?string $note): array
+    {
+        if ($attempt->status !== 'selesai') {
+            return ['status' => 409, 'message' => 'Ujian belum dikumpulkan.', 'code' => 'ATTEMPT_NOT_SUBMITTED'];
+        }
+
+        $attempt->loadMissing('exam');
+        $questions = Question::query()->whereIn('id', $attempt->question_order ?: [])->get();
+        $essayQuestions = $questions->filter(fn (Question $question): bool => $question->tipe === 'essay');
+
+        if ($essayQuestions->isEmpty()) {
+            return ['status' => 422, 'message' => 'Ujian ini tidak memiliki soal esai.', 'code' => 'NO_ESSAY_QUESTION'];
+        }
+
+        $grade = Grade::query()->firstOrNew(['attempt_id' => $attempt->getKey()]);
+        $grade->exam_id = $attempt->exam_id;
+        $grade->student_id = $attempt->student_id;
+        $grade->jawaban_benar ??= 0;
+        $grade->jawaban_salah ??= 0;
+        $grade->kkm = $grade->kkm ?? $attempt->exam?->kkm;
+        $grade->nilai ??= $attempt->nilai_akhir;
+        $grade->dinilai_at = now();
+
+        $pgQuestions = $questions->filter(fn (Question $question): bool => $question->tipe !== 'essay');
+        $correctWeight = 0.0;
+        if ($grade->jawaban_benar !== null && $pgQuestions->isNotEmpty()) {
+            $correctWeight = (float) $grade->jawaban_benar * ($pgQuestions->sum('bobot') / max(1, $pgQuestions->count()));
+        }
+
+        $essayWeight = (float) $essayQuestions->sum('bobot');
+        $totalWeight = (float) $pgQuestions->sum('bobot') + $essayWeight;
+
+        if ($essayScore === null) {
+            // Guru membatalkan koreksi: kembali ke status menunggu esai.
+            $grade->nilai = $pgQuestions->isEmpty() ? null : ($totalWeight > 0 ? round(($correctWeight / $totalWeight) * 100, 2) : null);
+            $grade->nilai_esai = null;
+            $grade->catatan_esai = $note;
+            $grade->esai_pending = true;
+            $grade->lulus = ($grade->kkm !== null && $grade->nilai !== null) ? $grade->nilai >= $grade->kkm : null;
+        } else {
+            $earned = $correctWeight + ($essayScore / 100) * $essayWeight;
+            $final = $totalWeight > 0 ? round(($earned / $totalWeight) * 100, 2) : 0.0;
+            $grade->nilai = $final;
+            $grade->nilai_esai = $essayScore;
+            $grade->catatan_esai = $note;
+            $grade->esai_pending = false;
+            $grade->lulus = $grade->kkm !== null ? $final >= $grade->kkm : null;
+        }
+
+        $grade->save();
+        $attempt->update(['nilai_akhir' => $grade->nilai]);
+        $this->event($attempt, 'graded_essay', $essayScore === null
+            ? 'Koreksi esai dibatalkan, menunggu pemeriksaan ulang.'
+            : 'Esai dikoreksi dengan nilai '.number_format($essayScore, 2, ',', '.').'.');
+
+        return ['status' => 200, 'message' => 'Nilai esai disimpan.', 'data' => $this->payload($attempt->fresh())];
     }
 
     /** @return array{status:int,message:string,code?:string,data?:mixed} */

@@ -67,6 +67,10 @@ class ExamController extends Controller
             'gambar_url' => ['nullable', 'url', 'max:2048'],
         ]);
 
+        if ($data['tipe'] === 'pg' && trim((string) ($data['kunci_jawaban'] ?? '')) === '') {
+            return ApiResponse::error('Soal pilihan ganda wajib memiliki kunci jawaban.', ['kunci_jawaban' => ['Kunci jawaban wajib diisi untuk soal PG.']]);
+        }
+
         return ApiResponse::created($exam->questions()->create($data), 'Soal berhasil dibuat.');
     }
 
@@ -81,6 +85,12 @@ class ExamController extends Controller
             'bobot' => ['sometimes', 'numeric', 'min:0.01', 'max:100'],
             'gambar_url' => ['nullable', 'url', 'max:2048'],
         ]);
+        $effective = array_merge($question->only(['tipe', 'kunci_jawaban']), $data);
+
+        if (($effective['tipe'] ?? null) === 'pg' && trim((string) ($effective['kunci_jawaban'] ?? '')) === '') {
+            return ApiResponse::error('Soal pilihan ganda wajib memiliki kunci jawaban.', ['kunci_jawaban' => ['Kunci jawaban wajib diisi untuk soal PG.']]);
+        }
+
         $question->update($data);
 
         return ApiResponse::success($question->fresh(), 'Soal berhasil diperbarui.');
@@ -114,19 +124,25 @@ class ExamController extends Controller
     {
         $this->ensureTeacherOwns($request, $exam);
         $attempts = $exam->attempts();
-        $completed = (clone $attempts)->where('status', 'selesai')->whereNotNull('nilai_akhir');
+        // Attempt esai murni juga sudah dikumpulkan meski nilai PG masih
+        // null; sertakan agar guru melihat status esai yang menunggu.
+        $completed = (clone $attempts)->where('status', 'selesai');
 
         $statusCounts = (clone $attempts)
             ->selectRaw('status, COUNT(*) as aggregate')
             ->groupBy('status')
             ->get()
             ->mapWithKeys(fn (object $row): array => [(string) $row->status => (int) $row->aggregate]);
-        $completedStats = (clone $completed)
+        $scored = (clone $completed)->whereNotNull('nilai_akhir');
+        $completedStats = (clone $scored)
             ->selectRaw('COUNT(*) as aggregate, AVG(nilai_akhir) as average_score')
             ->first();
-        $students = (clone $completed)
+        $essayPending = (clone $completed)
+            ->whereHas('grade', fn ($query) => $query->where('esai_pending', true))
+            ->count();
+        $students = (clone $scored)
             ->with(['student', 'grade'])
-            ->latest('dikumpulkan_at')
+            ->orderByDesc('dikumpulkan_at')
             ->get()
             ->map(fn (Attempt $attempt): array => [
                 'attempt_id' => $attempt->getKey(),
@@ -139,6 +155,7 @@ class ExamController extends Controller
                 'jawaban_salah' => $attempt->grade?->jawaban_salah,
                 'lulus' => $attempt->grade?->lulus,
                 'esai_pending' => $attempt->grade?->esai_pending ?? false,
+                'nilai_esai' => $attempt->grade?->nilai_esai,
             ])
             ->values();
 
@@ -146,6 +163,7 @@ class ExamController extends Controller
             'exam_id' => $exam->getKey(),
             'total_attempts' => (int) $statusCounts->sum(),
             'completed_attempts' => (int) $completedStats->aggregate,
+            'essay_pending_attempts' => (int) $essayPending,
             'average_score' => $completedStats->average_score === null ? null : round((float) $completedStats->average_score, 2),
             'by_status' => $statusCounts,
             'students' => $students,
@@ -166,6 +184,21 @@ class ExamController extends Controller
         $data = $request->validate(['alasan' => ['required', 'string', 'max:500']]);
 
         return $this->result($service->terminate($attempt, $data['alasan']));
+    }
+
+    public function gradeEssay(Request $request, Attempt $attempt, ExamService $service): JsonResponse
+    {
+        $this->ensureTeacherOwns($request, $attempt->exam);
+        $data = $request->validate([
+            'nilai_esai' => ['present', 'nullable', 'numeric', 'between:0,100'],
+            'catatan' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        return $this->result($service->gradeEssay(
+            $attempt,
+            $data['nilai_esai'] === null ? null : (float) $data['nilai_esai'],
+            $data['catatan'] ?? null,
+        ));
     }
 
     public function events(Request $request): JsonResponse
@@ -189,7 +222,18 @@ class ExamController extends Controller
             return ApiResponse::error('Profil siswa belum tersedia.', [], 403, 'SISWA_PROFILE_NOT_FOUND');
         }
 
-        $exams = Exam::query()->withCount('questions')->where('is_active', true)->with(['subject', 'attempts' => fn (Relation $relation): Relation => $relation->with('grade')->where('student_id', $student->getKey())])->latest()->paginate(min(max($request->integer('per_page', 20), 1), 100));
+        // Tampilkan ujian yang disetujui & aktif, ditambah riwayat attempt
+        // siswa meski guru kemudian menonaktifkan/menutup ujian tersebut.
+        $exams = Exam::query()
+            ->withCount('questions')
+            ->where(function ($scope) use ($student): void {
+                $scope->where(function ($visible): void {
+                    $visible->where('is_active', true)->where('is_approved', true);
+                })->orWhereHas('attempts', fn ($query) => $query->where('student_id', $student->getKey()));
+            })
+            ->with(['subject', 'attempts' => fn (Relation $relation): Relation => $relation->with('grade')->where('student_id', $student->getKey())])
+            ->latest()
+            ->paginate(min(max($request->integer('per_page', 20), 1), 100));
 
         return ApiResponse::paginated($exams);
     }

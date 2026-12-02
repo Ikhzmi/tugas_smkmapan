@@ -68,6 +68,16 @@ class LmsController extends Controller
         }
 
         $data = $request->validate($this->materialRules(false));
+        $effective = array_merge($material->only(['tipe', 'file_url', 'is_published', 'subject_id', 'class_id']), $data);
+
+        if (($effective['tipe'] ?? null) === 'file' && empty($effective['file_url'])) {
+            return ApiResponse::error('Materi tipe file harus memiliki berkas PDF.', ['file' => ['Berkas PDF wajib diunggah.']]);
+        }
+
+        if (($effective['is_published'] ?? false) && (empty($effective['subject_id']) || empty($effective['class_id']))) {
+            return ApiResponse::error('Materi terbit harus memiliki kelas dan mata pelajaran.', [], 422, 'PUBLISHED_SCOPE_REQUIRED');
+        }
+
         $material->update($data);
 
         return ApiResponse::success($material->fresh()->load(['schoolClass', 'subject']), 'Materi berhasil diperbarui.');
@@ -208,7 +218,14 @@ class LmsController extends Controller
             abort(404);
         }
 
-        $assignment->update($request->validate($this->assignmentRules(false)));
+        $data = $request->validate($this->assignmentRules(false));
+        $effective = array_merge($assignment->only(['is_published', 'subject_id', 'class_id']), $data);
+
+        if (($effective['is_published'] ?? false) && (empty($effective['subject_id']) || empty($effective['class_id']))) {
+            return ApiResponse::error('Tugas terbit harus memiliki kelas dan mata pelajaran.', [], 422, 'PUBLISHED_SCOPE_REQUIRED');
+        }
+
+        $assignment->update($data);
 
         return ApiResponse::success($assignment->fresh()->load(['schoolClass', 'subject']), 'Tugas berhasil diperbarui.');
     }
@@ -362,7 +379,7 @@ class LmsController extends Controller
             return ApiResponse::error('Profil siswa belum tersedia.', [], 403, 'SISWA_PROFILE_NOT_FOUND');
         }
 
-        $query = Assignment::query()->with(['subject', 'submissions' => fn ($relation) => $relation->where('student_id', $student->getKey())])->where('class_id', $student->class_id)->where('is_published', true)->latest();
+        $query = Assignment::query()->with(['schoolClass', 'subject', 'teacher', 'submissions' => fn ($relation) => $relation->where('student_id', $student->getKey())])->where('class_id', $student->class_id)->where('is_published', true)->latest();
 
         return ApiResponse::paginated($query->paginate(min(max($request->integer('per_page', 20), 1), 100)));
     }
@@ -375,7 +392,7 @@ class LmsController extends Controller
             abort(404);
         }
 
-        return ApiResponse::success($assignment->load(['subject', 'submissions' => fn ($relation) => $relation->where('student_id', $student->getKey())]), 'Tugas ditemukan.');
+        return ApiResponse::success($assignment->load(['schoolClass', 'subject', 'teacher', 'submissions' => fn ($relation) => $relation->where('student_id', $student->getKey())]), 'Tugas ditemukan.');
     }
 
     public function submitAssignment(Request $request, Assignment $assignment): JsonResponse
@@ -493,11 +510,12 @@ class LmsController extends Controller
         }
 
         return ApiResponse::success([
-            'assignments' => $student->submissions()->with('assignment')->whereNotNull('nilai')->latest('dinilai_at')->get(),
-            'exams' => Attempt::query()->with(['exam', 'grade'])->where('student_id', $student->getKey())->where('status', 'selesai')->latest('dikumpulkan_at')->get()->map(fn (Attempt $attempt): array => [
+            'assignments' => $student->submissions()->with(['assignment.subject', 'assignment.teacher'])->whereNotNull('nilai')->latest('dinilai_at')->get(),
+            'exams' => Attempt::query()->with(['exam.subject', 'grade'])->where('student_id', $student->getKey())->where('status', 'selesai')->latest('dikumpulkan_at')->get()->map(fn (Attempt $attempt): array => [
                 'attempt_id' => $attempt->getKey(),
                 'exam_id' => $attempt->exam_id,
                 'exam_title' => $attempt->exam?->judul,
+                'subject' => $attempt->exam?->subject?->nama,
                 'score' => $attempt->nilai_akhir,
                 'submitted_at' => $attempt->dikumpulkan_at?->toISOString(),
                 'kkm' => $attempt->grade?->kkm ?? $attempt->exam?->kkm,
@@ -505,6 +523,8 @@ class LmsController extends Controller
                 'jawaban_salah' => $attempt->grade?->jawaban_salah,
                 'lulus' => $attempt->grade?->lulus,
                 'esai_pending' => $attempt->grade?->esai_pending ?? false,
+                'nilai_esai' => $attempt->grade?->nilai_esai,
+                'catatan_esai' => $attempt->grade?->catatan_esai,
             ]),
         ]);
     }

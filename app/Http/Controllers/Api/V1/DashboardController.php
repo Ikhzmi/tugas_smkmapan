@@ -44,9 +44,25 @@ class DashboardController extends Controller
         return ApiResponse::success([
             'student' => $student->load('schoolClass.major'),
             'stats' => [
-                'materials' => Material::query()->where('class_id', $student->class_id)->where('is_published', true)->count(),
-                'assignments_open' => Assignment::query()->where('class_id', $student->class_id)->where('is_published', true)->count(),
-                'exams_available' => Exam::query()->where('is_active', true)->count(),
+                'materials' => Material::query()
+                    ->where('class_id', $student->class_id)
+                    ->where('is_published', true)
+                    ->where(fn ($scope) => $scope->whereNull('tanggal_tampil')->orWhere('tanggal_tampil', '<=', now()))
+                    ->count(),
+                'assignments_open' => Assignment::query()
+                    ->where('class_id', $student->class_id)
+                    ->where('is_published', true)
+                    ->whereDoesntHave('submissions', fn ($query) => $query->where('student_id', $student->getKey()))
+                    ->count(),
+                'exams_available' => Exam::query()
+                    ->where('is_active', true)
+                    ->where('is_approved', true)
+                    ->has('questions')
+                    ->where(fn ($scope) => $scope->where('admin_override', true)->orWhere(fn ($window) => $window
+                        ->where(fn ($start) => $start->whereNull('waktu_mulai')->orWhere('waktu_mulai', '<=', now()))
+                        ->where(fn ($end) => $end->whereNull('waktu_selesai')->orWhere('waktu_selesai', '>=', now()))))
+                    ->whereDoesntHave('attempts', fn ($query) => $query->where('student_id', $student->getKey()))
+                    ->count(),
             ],
             'today_schedules' => Schedule::query()->with(['teacher', 'subject'])->where('class_id', $student->class_id)->where('hari', $this->today())->orderBy('jam_mulai')->get(),
         ]);

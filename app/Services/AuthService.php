@@ -175,6 +175,8 @@ class AuthService
 
         if ($session && $session->device_id !== $deviceId) {
             $this->revokeSession($session, $now);
+            // Sesi lama sudah dicabut; buat sesi baru untuk perangkat ini.
+            $session = null;
         }
 
         $session ??= UserSession::query()->create([

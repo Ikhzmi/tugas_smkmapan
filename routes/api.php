@@ -143,6 +143,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/exams/{exam}/code', [ExamController::class, 'generateCode'])->middleware('throttle:exam-code');
         Route::get('/exams/{exam}/attempts', [ExamController::class, 'teacherAttempts']);
         Route::get('/exams/{exam}/recap', [ExamController::class, 'recap']);
+        Route::post('/attempts/{attempt}/grade-essay', [ExamController::class, 'gradeEssay']);
         Route::post('/attempts/{attempt}/reset', [ExamController::class, 'resetAttempt']);
         Route::post('/attempts/{attempt}/terminate', [ExamController::class, 'terminateManaged']);
         Route::get('/exams/events', [ExamController::class, 'events']);

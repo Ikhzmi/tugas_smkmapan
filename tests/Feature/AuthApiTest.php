@@ -61,6 +61,30 @@ test('student can log in with NISN and only one recent device session is accepte
     ])->assertStatus(409)->assertJsonPath('code', 'SESSION_CONFLICT');
 });
 
+test('claiming a session after the grace window moves it to the new device', function () {
+    $user = User::factory()->create([
+        'name' => 'Guru Sesi', 'username' => 'guru-sesi', 'role' => 'guru', 'password' => 'password',
+    ]);
+
+    $first = $this->postJson('/api/v1/auth/login', [
+        'identifier' => 'guru-sesi', 'password' => 'password',
+        'device_id' => 'device-a', 'device_label' => 'HP Lama',
+    ])->assertOk();
+
+    $this->travel(10)->minutes();
+
+    $token = $first->json('data.token');
+    $this->withToken($token)->postJson('/api/v1/auth/session/claim', [
+        'device_id' => 'device-b', 'device_label' => 'HP Baru',
+    ])->assertOk()->assertJsonPath('data.device_id', 'device-b');
+
+    $this->withToken($token)->getJson('/api/v1/auth/session/status?device_id=device-b')
+        ->assertOk()->assertJsonPath('data.active', true);
+    $this->withToken($token)->getJson('/api/v1/auth/session/status?device_id=device-a')
+        ->assertOk()->assertJsonPath('data.active', false);
+    expect(\App\Models\UserSession::query()->whereNull('revoked_at')->count())->toBe(1);
+});
+
 test('login validation and invalid credentials use safe errors', function () {
     $this->postJson('/api/v1/auth/login', [
         'identifier' => 'unknown@example.test',

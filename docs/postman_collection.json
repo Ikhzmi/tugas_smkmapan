@@ -3152,6 +3152,32 @@
                     "name": "Attempt",
                     "item": [
                         {
+                            "name": "Grade essay",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "url": "{{base_url}}/guru/attempts/{{attempt_id}}/grade-essay",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"nilai_esai\": 85,\n  \"catatan\": \"Uraian lengkap\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
                             "name": "Reset attempt",
                             "request": {
                                 "method": "POST",
